@@ -4466,7 +4466,15 @@ void CMainFrame::OnFileCompactClick( wxCommandEvent& WXUNUSED(event) )
 		}
 	}
 
-	wxProgressDialog pd( _("Compacting the catalog"), _("Backing up the catalog, please wait..."), 100, this, wxPD_APP_MODAL | wxPD_SMOOTH );
+	const wxString compactNotice = _("\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes.");
+	wxProgressDialog pd( _("Compacting the catalog"), _("Backing up the catalog, please wait...") + compactNotice, 100, this, wxPD_APP_MODAL | wxPD_SMOOTH | wxPD_ELAPSED_TIME );
+	// Compaction cannot be safely cancelled once the file swap starts. Do not
+	// offer a normal close button that could be clicked by mistake.
+	pd.EnableCloseButton( false );
+	auto pulseProgress = [&pd]() {
+		pd.Pulse();
+		wxSafeYield();
+	};
 
 	// state flags used on failure paths
 	bool dbClosed = false;			// the open catalog has been closed
@@ -4482,22 +4490,24 @@ void CMainFrame::OnFileCompactClick( wxCommandEvent& WXUNUSED(event) )
 		wxString tempFile = workDir + sep + baseName + wxT("-compact.vvv");
 
 		// backup the open catalog
-		pd.Pulse( _("Backing up the catalog, please wait...") );
-		CBaseDB::BackupFirebirdDatabase( serverName, userName, password, backupFile, catalogName );
+		pd.Pulse( _("Backing up the catalog, please wait...") + compactNotice );
+		CBaseDB::BackupFirebirdDatabase( serverName, userName, password, backupFile, catalogName, pulseProgress );
 
 		// restore the backup into a temp file
-		pd.Pulse( _("Rebuilding the catalog, please wait...") );
-		CBaseDB::CreateFirebirdDatabaseOnDisk( serverName, userName, password, backupFile, tempFile );
+		pd.Pulse( _("Rebuilding the catalog, please wait...") + compactNotice );
+		CBaseDB::CreateFirebirdDatabaseOnDisk( serverName, userName, password, backupFile, tempFile, pulseProgress );
 		NormalizeRestoredFileName( tempFile );
 
 		// verify that the rebuilt catalog contains the same data: compare the row counts of every table
-		pd.Pulse( _("Verifying the catalog, please wait...") );
+		pd.Pulse( _("Verifying the catalog, please wait...") + compactNotice );
 		IBPP::Database origDb = ((CFirebirdDB *) db)->GetIBPPDB();
 		IBPP::Database newDb = IBPP::DatabaseFactory( CUtils::wx2std(serverName), CUtils::wx2std(tempFile), CUtils::wx2std(userName), CUtils::wx2std(password) );
 		newDb->Connect();
 		wxString mismatch = wxEmptyString;
 		for( unsigned int i = 0; i < sizeof(CompactTables) / sizeof(CompactTables[0]); i++ ) {
+			pulseProgress();
 			wxLongLong n1 = CompactCountRows( origDb, CompactTables[i] );
+			pulseProgress();
 			wxLongLong n2 = CompactCountRows( newDb, CompactTables[i] );
 			if( n1 != n2 )
 				mismatch += wxString(wxT("\n    ")) + CompactTables[i] + wxT(": ") + n1.ToString() + wxT(" / ") + n2.ToString();
@@ -4508,7 +4518,7 @@ void CMainFrame::OnFileCompactClick( wxCommandEvent& WXUNUSED(event) )
 			throw wxString( _("Compaction failed: the row counts of the rebuilt catalog do not match the original.") + mismatch );
 
 		// close the original: the catalog file must not be in use while we rename it
-		pd.Pulse( _("Closing the catalog, please wait...") );
+		pd.Pulse( _("Closing the catalog, please wait...") + compactNotice );
 		db->Disconnect();
 		CBaseDB::DeleteFirebirdDatabase();
 		dbClosed = true;
@@ -4528,7 +4538,7 @@ void CMainFrame::OnFileCompactClick( wxCommandEvent& WXUNUSED(event) )
 		originalRenamed = false;	// the compacted file is now the catalog
 
 		// reopen the catalog and rebuild the UI
-		pd.Pulse( _("Reopening the catalog, please wait...") );
+		pd.Pulse( _("Reopening the catalog, please wait...") + compactNotice );
 		OpenDatabase( catalogName, CUtils::GetExpectedDatabaseVersion() );
 
 		if( CBaseDB::GetDatabase() != NULL ) {

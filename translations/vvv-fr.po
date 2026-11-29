@@ -1645,3 +1645,6 @@ msgid "Verifying the catalog, please wait..."
 msgstr "Vérification du catalogue, veuillez patienter..."
 msgid "Windows 64-bit continuation (VVV 2.0)"
 msgstr "Version 64 bits pour Windows (VVV 2.0)"
+
+msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
+msgstr "\n\nLe compactage peut prendre plusieurs minutes. La fenêtre peut sembler ne pas répondre temporairement ; veuillez ne pas fermer le programme avant la fin de l'opération."

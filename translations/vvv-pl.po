@@ -1665,3 +1665,6 @@ msgid "Verifying the catalog, please wait..."
 msgstr "Weryfikowanie katalogu, proszę czekać..."
 msgid "Windows 64-bit continuation (VVV 2.0)"
 msgstr "Kontynuacja 64-bitowa dla Windows (VVV 2.0)"
+
+msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
+msgstr "\n\nKompaktowanie może potrwać kilka minut. Okno może chwilowo wydawać się, że nie reaguje; proszę nie zamykać programu, aż operacja się zakończy."

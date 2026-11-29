@@ -51,12 +51,12 @@ CBaseDB* CBaseDB::GetDatabase(void) {
 }
 
 
-void CBaseDB::CreateFirebirdDatabaseOnDisk( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName ) {
-	CFirebirdDB::CreateDatabaseOnDisk( serverName, userName, password, backupName, databaseName );
+void CBaseDB::CreateFirebirdDatabaseOnDisk( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName, ProgressCallback progress ) {
+	CFirebirdDB::CreateDatabaseOnDisk( serverName, userName, password, backupName, databaseName, progress );
 }
 
-void CBaseDB::BackupFirebirdDatabase( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName ) {
-	CFirebirdDB::BackupDatabase( serverName, userName, password, backupName, databaseName );
+void CBaseDB::BackupFirebirdDatabase( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName, ProgressCallback progress ) {
+	CFirebirdDB::BackupDatabase( serverName, userName, password, backupName, databaseName, progress );
 }
 
 

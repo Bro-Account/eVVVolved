@@ -1524,3 +1524,6 @@ msgid "Verifying the catalog, please wait..."
 msgstr "Catalogul se verifică, așteptați..."
 msgid "Windows 64-bit continuation (VVV 2.0)"
 msgstr "Versiune pe 64 de biți pentru Windows (VVV 2.0)"
+
+msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
+msgstr "\n\nCompactarea poate dura câteva minute. Fereastra poate părea temporar că nu răspunde; vă rugăm să nu închideți programul până când operațiunea se încheie."

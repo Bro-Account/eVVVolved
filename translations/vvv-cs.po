@@ -1670,3 +1670,6 @@ msgid "Verifying the catalog, please wait..."
 msgstr "Katalog se ověřuje, čekejte prosím..."
 msgid "Windows 64-bit continuation (VVV 2.0)"
 msgstr "64bitová verze pro Windows (VVV 2.0)"
+
+msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
+msgstr "\n\nKomprimace může trvat několik minut. Okno může dočasně působit, že nereaguje; prosím nezavírejte program, dokud operace neskončí."

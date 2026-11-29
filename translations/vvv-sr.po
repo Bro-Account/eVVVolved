@@ -1528,3 +1528,6 @@ msgid "Verifying the catalog, please wait..."
 msgstr "Каталог се проверава, сачекајте..."
 msgid "Windows 64-bit continuation (VVV 2.0)"
 msgstr "64-битна верзија за Windows (VVV 2.0)"
+
+msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
+msgstr "\n\nКомпактирање може да траје неколико минута. Прозор може привремено да изгледа као да не реагује; молимо вас да не затварате програм док се операција не заврши."

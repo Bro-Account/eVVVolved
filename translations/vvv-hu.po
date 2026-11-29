@@ -1639,3 +1639,6 @@ msgid "Verifying the catalog, please wait..."
 msgstr "Katalógus ellenőrzése, kis türelmet..."
 msgid "Windows 64-bit continuation (VVV 2.0)"
 msgstr "64 bites Windows-verzió (VVV 2.0)"
+
+msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
+msgstr "\n\nA tömörítés több percet is igénybe vehet. Az ablak ideiglenesre úgy tűnhet, hogy nem válaszol; kérjük, ne zárja be a programot, amíg a művelet be nem fejeződik."

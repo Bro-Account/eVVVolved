@@ -81,12 +81,12 @@ public:
 	// creates a new firebird database on disk by restoring a backup
 	// backupName is the name of the backup file that will be restored
 	// databaseName is name of the disk file that will contain the database
-	static void CreateDatabaseOnDisk( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName );
+	static void CreateDatabaseOnDisk( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName, ProgressCallback progress = ProgressCallback() );
 
 	// backup of a database
 	// backupName is the name of the backup file that will be created
 	// databaseName is name of the db that will be copied to the backup file
-	static void BackupDatabase( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName );
+	static void BackupDatabase( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName, ProgressCallback progress = ProgressCallback() );
 
 
 protected:

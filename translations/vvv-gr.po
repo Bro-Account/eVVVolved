@@ -1641,3 +1641,6 @@ msgid "Verifying the catalog, please wait..."
 msgstr "Ο κατάλογος επαληθεύεται, περιμένετε..."
 msgid "Windows 64-bit continuation (VVV 2.0)"
 msgstr "64-bit έκδοση για Windows (VVV 2.0)"
+
+msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
+msgstr "\n\nΗ συμπίεση μπορεί να διαρκέσει αρκετά λεπτά. Το παράθυρο μπορεί προσωρινά να φαίνεται ότι δεν αποκρίνεται· παρακαλώ μην κλείσετε το πρόγραμμα μέχρι να ολοκληρωθεί η διαδικασία."

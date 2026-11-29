@@ -1598,3 +1598,6 @@ msgid "Verifying the catalog, please wait..."
 msgstr "正在驗證目錄，請稍候..."
 msgid "Windows 64-bit continuation (VVV 2.0)"
 msgstr "Windows 64 位元版本 (VVV 2.0)"
+
+msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
+msgstr "\n\n壓縮可能需要幾分鐘。視窗可能會暫時顯示為無回應；在作業完成之前，請勿關閉程式。"

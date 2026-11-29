@@ -29,6 +29,7 @@
 // uses a Singleton pattern
 
 #include <wx/string.h>
+#include <functional>
 #include "../utils.h"
 
 using namespace std;
@@ -36,6 +37,8 @@ using namespace std;
 class CBaseDB
 {
 public:
+	// called from long service operations to pulse progress and process UI events
+	typedef std::function<void()> ProgressCallback;
 
 	virtual ~CBaseDB() {}
 	
@@ -93,10 +96,10 @@ public:
 	void UpgradeDatabase( int currentVersion, int finalVersion = 20000 );
 
 	// called to create an empty Firebird physical database on disk
-	static void CreateFirebirdDatabaseOnDisk( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName );
+	static void CreateFirebirdDatabaseOnDisk( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName, ProgressCallback progress = ProgressCallback() );
 
 	// backup of a database
-	static void BackupFirebirdDatabase( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName );
+	static void BackupFirebirdDatabase( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName, ProgressCallback progress = ProgressCallback() );
 
 
 protected:

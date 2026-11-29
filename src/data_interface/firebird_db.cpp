@@ -245,20 +245,30 @@ bool CFirebirdDB::TransactionIsOpened(void) {
 	return (tr != NULL);
 }
 
-void CFirebirdDB::CreateDatabaseOnDisk( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName ) {
+static void WaitForService( Service& svc, const CBaseDB::ProgressCallback& progress )
+{
+	// Verbose service mode makes WaitMsg() return one line at a time. Calling
+	// Wait() instead would block the UI thread for the whole backup/restore.
+	while( svc->WaitMsg() != NULL ) {
+		if( progress )
+			progress();
+	}
+}
+
+void CFirebirdDB::CreateDatabaseOnDisk( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName, ProgressCallback progress ) {
 
 	Service svc = ServiceFactory( CUtils::wx2std(serverName), CUtils::wx2std(userName), CUtils::wx2std(password) );
 	svc->Connect();
-	svc->StartRestore( CUtils::wx2std(backupName), CUtils::wx2std(databaseName), 8192 );
-	svc->Wait();
+	svc->StartRestore( CUtils::wx2std(backupName), CUtils::wx2std(databaseName), 8192, IBPP::brVerbose );
+	WaitForService( svc, progress );
 	svc->Disconnect();
 }
 
-void CFirebirdDB::BackupDatabase( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName ) {
+void CFirebirdDB::BackupDatabase( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName, ProgressCallback progress ) {
 	Service svc = ServiceFactory( CUtils::wx2std(serverName), CUtils::wx2std(userName), CUtils::wx2std(password) );
 	svc->Connect();
-	svc->StartBackup( CUtils::wx2std(databaseName), CUtils::wx2std(backupName) );
-	svc->Wait();
+	svc->StartBackup( CUtils::wx2std(databaseName), CUtils::wx2std(backupName), IBPP::brVerbose );
+	WaitForService( svc, progress );
 	svc->Disconnect();
 }
 
