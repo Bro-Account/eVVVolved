@@ -92,6 +92,7 @@ BEGIN_EVENT_TABLE( CDialogCatalogVolume, wxDialog )
 
     EVT_BUTTON( wxID_HELP, CDialogCatalogVolume::OnHelpClick )
     EVT_BUTTON( ID_BUTTON_CATALOG, CDialogCatalogVolume::OnButtonCatalogClick )
+    EVT_CLOSE( CDialogCatalogVolume::OnClose )
 ////@end CDialogCatalogVolume event table entries
 
 END_EVENT_TABLE()
@@ -161,6 +162,7 @@ void CDialogCatalogVolume::Init()
 ////@end CDialogCatalogVolume member initialisation
 	m_realVolumeName = wxEmptyString;
 	m_CatalogAudioMetadata = true;
+	m_Scanning = false;
 }
 /*!
  * Control creation for Dialog
@@ -364,6 +366,10 @@ void CDialogCatalogVolume::OnVolumeBrowseClick( wxCommandEvent& WXUNUSED(event) 
 
 void CDialogCatalogVolume::EnableDisableControls( bool enabled ) {
 
+	m_Scanning = !enabled;
+	EnableCloseButton( enabled );
+	SetEscapeId( enabled ? wxID_CANCEL : wxID_NONE );
+
 	m_VolumeBrowse->Enable( enabled );
 	m_HelpButton->Enable( enabled );
 	m_CatalogButton->Enable( enabled );
@@ -371,5 +377,13 @@ void CDialogCatalogVolume::EnableDisableControls( bool enabled ) {
 #ifdef __WXMSW__
 	m_GetVolumeNameButton->Enable( enabled );
 #endif
+}
+
+void CDialogCatalogVolume::OnClose( wxCloseEvent& event ) {
+	if( m_Scanning ) {
+		event.Veto();
+		return;
+	}
+	event.Skip();
 }
 

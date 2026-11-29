@@ -125,6 +125,9 @@ public:
     /// wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_BUTTON_CATALOG
     void OnButtonCatalogClick( wxCommandEvent& event );
 
+    /// vetoes window close while a catalog scan is running
+    void OnClose( wxCloseEvent& event );
+
 ////@end CDialogCatalogVolume event handler declarations
 
 ////@begin CDialogCatalogVolume member function declarations
@@ -177,6 +180,7 @@ private:
 	wxString m_realVolumeName;
 
 	bool m_CatalogAudioMetadata;
+	bool m_Scanning;
 
 };
 

@@ -103,6 +103,9 @@ public:
     /// wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_BUTTON_UPDATE
     void OnButtonUpdateClick( wxCommandEvent& event );
 
+    /// vetoes window close while a volume update is running
+    void OnClose( wxCloseEvent& event );
+
 ////@end CDialogUpdateVolume event handler declarations
 
 ////@begin CDialogUpdateVolume member function declarations
@@ -151,6 +154,7 @@ private:
 	long m_VolumeID;
 
 	bool m_CatalogAudioMetadata;
+	bool m_Scanning;
 };
 
 #endif

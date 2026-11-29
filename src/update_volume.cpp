@@ -80,6 +80,7 @@ BEGIN_EVENT_TABLE( CDialogUpdateVolume, wxDialog )
     EVT_BUTTON( ID_VOLUME_BROWSE, CDialogUpdateVolume::OnVolumeBrowseClick )
     EVT_BUTTON( wxID_HELP, CDialogUpdateVolume::OnHelpClick )
     EVT_BUTTON( ID_BUTTON_UPDATE, CDialogUpdateVolume::OnButtonUpdateClick )
+    EVT_CLOSE( CDialogUpdateVolume::OnClose )
 ////@end CDialogUpdateVolume event table entries
 
 END_EVENT_TABLE()
@@ -160,6 +161,7 @@ void CDialogUpdateVolume::Init()
     m_CurrentFolder = NULL;
 ////@end CDialogUpdateVolume member initialisation
 	m_CatalogAudioMetadata = true;
+	m_Scanning = false;
 }
 
 
@@ -298,10 +300,22 @@ void CDialogUpdateVolume::OnVolumeBrowseClick( wxCommandEvent& WXUNUSED(event) )
 
 void CDialogUpdateVolume::EnableDisableControls( bool enabled ) {
 
+	m_Scanning = !enabled;
+	EnableCloseButton( enabled );
+	SetEscapeId( enabled ? wxID_CANCEL : wxID_NONE );
+
 	m_VolumeBrowse->Enable( enabled );
 	m_HelpButton->Enable( enabled );
 	m_UpdateButton->Enable( enabled );
 	m_CloseButton->Enable( enabled );
+}
+
+void CDialogUpdateVolume::OnClose( wxCloseEvent& event ) {
+	if( m_Scanning ) {
+		event.Veto();
+		return;
+	}
+	event.Skip();
 }
 
 void CDialogUpdateVolume::SetVolumeData(const wxString &volumeName, long volumeID, const wxString &volumePath) {
