@@ -26,18 +26,29 @@ CFiles::CFiles(void) {
 	FileName = wxEmptyString;
 	FileExt = wxEmptyString;
 	FileDescription = wxEmptyString;
+	HasAudioMetadata = false;
+	QueryAudioMetadata = false;
 }
 
 CFiles::~CFiles(void) {
 }
 
 void CFiles::DBStartQueryListFiles( long PathID ) {
+	QueryAudioMetadata = false;
 	wxString sql = wxT("SELECT * FROM FILES WHERE PATH_ID = ") + CUtils::long2string(PathID) + wxT(" ORDER BY FILE_NAME");
+	DBStartMultiRowQuery( sql, true );
+}
+
+void CFiles::DBStartQueryListFilesForUpdate( long PathID ) {
+	QueryAudioMetadata = true;
+	wxString sql = wxT("SELECT F.*, M.FILE_ID AS AUDIO_METADATA_FILE_ID FROM FILES F LEFT JOIN FILES_AUDIO_METADATA M ON M.FILE_ID = F.FILE_ID WHERE F.PATH_ID = ") +
+		CUtils::long2string(PathID) + wxT(" ORDER BY F.FILE_NAME");
 	DBStartMultiRowQuery( sql, true );
 }
 
 void CFiles::DBStartSearchVolumeFilesSQL( CNullableLong volumeID, const wxString& wh )
 {
+	QueryAudioMetadata = false;
 	wxString sql;
 
 	if( volumeID.IsNull() ) {
@@ -53,6 +64,7 @@ void CFiles::DBStartSearchVolumeFilesSQL( CNullableLong volumeID, const wxString
 
 void CFiles::DBStartSearchFolderFilesSQL( long folderID, const wxString& wh  )
 {
+	QueryAudioMetadata = false;
 	wxString sql;
 
 	sql = wxT("SELECT * FROM FILES WHERE PATH_ID = ") + CUtils::long2string(folderID) + wxT(" AND ") + wh;

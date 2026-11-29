@@ -147,6 +147,7 @@ void CFiles::FB_FetchRow(void) {
 			FB_st->Get( "FILE_DESCRIPTION", stmp );
 			FileDescription = CUtils::DBstd2wx( stmp );
 		}
+		HasAudioMetadata = QueryAudioMetadata && !FB_st->IsNull( "AUDIO_METADATA_FILE_ID" );
 	}
 	else {
 		// end of the rowset

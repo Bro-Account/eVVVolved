@@ -53,7 +53,7 @@ private:
 	// used when updating a volume to know what has changed
 	struct CFileData {
 		
-		CFileData() { IsStillThere = false; }
+		CFileData() { IsStillThere = false; HasAudioMetadata = false; }
 		
 //		wxString FileName;
 		long FileID;
@@ -62,6 +62,7 @@ private:
 		wxLongLong FileSize;
 		bool IsStillThere;	// true if after a volume directory scan the file has been found
 		bool IsFolder;	// true if this is a folder, false if it is a file
+		bool HasAudioMetadata;	// true if a metadata row already exists for this file
 	};
 
 	typedef pair <wxString, CFileData> FDPair;
@@ -97,6 +98,11 @@ private:
 
 	// store the files or folders already presnt in the database into a map object
 	void ReadFolderFilesFromDB( map<wxString, CFileData> &m, long pathID );
+
+	// backfills missing audio metadata, or refreshes it when the file changed.
+	// Returns true when a metadata row was inserted or deleted.
+	bool UpdateAudioMetadata( const wxString& fullPath, const wxString& fileExt,
+		long fileID, bool hasMetadata, bool fileChanged );
 
 	// pointer to the static text that will be updated to give some feedback to the user
 	// it can be NULL

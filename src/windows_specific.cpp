@@ -195,6 +195,7 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxS
 				else {
 					ffi->second.IsStillThere = true;
 					// check if file date or size have changed
+					wxFileName fn( path, ffd.cFileName );
 					wxDateTime fTime;
 					wxLongLong fSize;
 					GetFileDateSizeWindows( ffd, fTime, fSize );
@@ -202,8 +203,13 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxS
 					if( !toBeUpdated && ffi->second.DateTime.IsValid() ) {
 						toBeUpdated = !fTime.IsEqualUpTo(ffi->second.DateTime, wxTimeSpan::Seconds(10));
 					}
+					bool metadataUpdated = UpdateAudioMetadata( fn.GetFullPath(), fn.GetExt(),
+						ffi->second.FileID, ffi->second.HasAudioMetadata, toBeUpdated );
 					if( toBeUpdated ) {
 						CFiles::UpdateDateSize( ffi->second.FileID, fTime, fSize );
+						nUpdatedFiles++;
+					}
+					else if( metadataUpdated ) {
 						nUpdatedFiles++;
 					}
 					else {

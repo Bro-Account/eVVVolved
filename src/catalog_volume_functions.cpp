@@ -169,8 +169,13 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolder( CBaseDB* db, wxString p
             if( !toBeUpdated && ffi->second.DateTime.IsValid() ) {
                 toBeUpdated = !fTime.IsEqualUpTo(ffi->second.DateTime, wxTimeSpan::Seconds(10));
             }
+			bool metadataUpdated = UpdateAudioMetadata( fn.GetFullPath(), fn.GetExt(),
+				ffi->second.FileID, ffi->second.HasAudioMetadata, toBeUpdated );
 			if( toBeUpdated ) {
 				CFiles::UpdateDateSize( ffi->second.FileID, fTime, fSize );
+				nUpdatedFiles++;
+			}
+			else if( metadataUpdated ) {
 				nUpdatedFiles++;
 			}
 			else {
@@ -246,7 +251,7 @@ long CCatalogVolumeFunctions::WritePathRow( wxString path, long VolumeID, CNulla
 void CCatalogVolumeFunctions::ReadFolderFilesFromDB( map<wxString, CFileData> &m, long pathID ) {
 
 	CFiles files;
-	files.DBStartQueryListFiles( pathID );
+	files.DBStartQueryListFilesForUpdate( pathID );
 	while( !files.IsEOF() ) {
 		CFileData *fd = new CFileData();
 		fd->IsFolder = files.IsFolder();
@@ -254,12 +259,38 @@ void CCatalogVolumeFunctions::ReadFolderFilesFromDB( map<wxString, CFileData> &m
 		fd->DateTime = files.DateTime;
 		fd->FileSize = files.FileSize;
 		fd->PathFileID = files.PathFileID;
+		fd->HasAudioMetadata = files.HasAudioMetadata;
 
 		m.insert( FDPair(files.FileName, *fd) );
 		delete fd;
 
 		files.DBNextRow();
 	}
+}
+
+bool CCatalogVolumeFunctions::UpdateAudioMetadata( const wxString& fullPath, const wxString& fileExt,
+	long fileID, bool hasMetadata, bool fileChanged ) {
+
+	if( !m_CatalogAudioMetadata || !CAudioMetadata::IsAudioExtension( fileExt ) )
+		return false;
+	// An unchanged file with a metadata row needs no disk access.
+	if( hasMetadata && !fileChanged )
+		return false;
+
+	CFilesAudioMetadata metaData;
+	metaData.FileID = fileID;
+	if( CAudioMetadata::ReadAudioMetadata( fullPath, metaData ) ) {
+		if( hasMetadata )
+			metaData.DbDelete();
+		metaData.DbInsert();
+		return true;
+	}
+	// Tags may have been removed from a previously cataloged file.
+	if( hasMetadata ) {
+		metaData.DbDelete();
+		return true;
+	}
+	return false;
 }
 
 // add a file to the database

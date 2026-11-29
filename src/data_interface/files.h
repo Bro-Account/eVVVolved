@@ -45,11 +45,16 @@ public:
 	CNullableLong PathID;
 	CNullableLong PathFileID;
 	wxString FileDescription;
+	bool HasAudioMetadata;	// true if FILES_AUDIO_METADATA has a row for this file
 
 	// methods -----------------------------------
 
 	// starts a multirow query that returns all the files from a given PathID
 	void DBStartQueryListFiles( long PathID );
+
+	// same as above, also reports whether each file has an audio metadata row.
+	// Used by volume updates so the check costs no extra query per folder.
+	void DBStartQueryListFilesForUpdate( long PathID );
 
 	// true if this row represents a folder
 	bool IsFolder(void) { return (!PathFileID.IsNull() || PathID.IsNull()); }
@@ -84,6 +89,9 @@ public:
 	static std::vector<wxString> ListFolderExtensions( long PathID );
 
 protected:
+
+	// true while a query includes the AUDIO_METADATA_FILE_ID join column
+	bool QueryAudioMetadata;
 
 	// Firebird implementation of the database methods
 	void FB_DbInsert(void);
