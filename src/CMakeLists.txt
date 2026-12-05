@@ -334,12 +334,12 @@ if( UNIX )
 #           PATTERN ".svn" EXCLUDE )
 
   # copy other files to the installation path
-  # The structure-update catalog must be ODS 13: the bundled Firebird 5 cannot
-  # open the old ODS 11 file, so upgrading a catalog (VVV 1.5 = schema 23)
-  # would fail. Windows and macOS already ship the converted copy; Linux used
-  # the original ODS 11 file until now.
-  set( STRUCT_UPDATE_DB ${PROJECT_SOURCE_DIR}/osx_specific/vvv-struct-update.fdb )
-  install( FILES ${STRUCT_UPDATE_DB}
+  # The structure-update catalog at the repository root is the single current
+  # copy: ODS 13 with a script for every schema up to 25, so the bundled
+  # Firebird 5 can open it. VVV.fbk is the empty schema-25 catalog restored by
+  # "New catalog"; regenerate it (replay the pending scripts, then gbak) whenever
+  # the schema changes.
+  install( FILES ${PROJECT_SOURCE_DIR}/vvv-struct-update.fdb
                  ${PROJECT_SOURCE_DIR}/VVV.fbk
                  ${PROJECT_SOURCE_DIR}/help/en/vvv.htb
                  DESTINATION ${RESOURCES_INTALL_PATH} )  # Contents/Resources on APPLE, see CUtils::GetDataFilesPath
@@ -380,9 +380,11 @@ if( WIN32 )
   list( FILTER VVV_WX_RUNTIME_DLLS EXCLUDE REGEX "32ud" )
   install( FILES ${VVV_WX_RUNTIME_DLLS} DESTINATION . )
 
-  # Data files. The structure-update catalog must be the Firebird 5 (ODS 13) one.
+  # Data files. The structure-update catalog at the repository root is the
+  # single current copy (ODS 13, scripts through schema 25); VVV.fbk is the
+  # empty schema-25 catalog restored by "New catalog".
   install( FILES "${PROJECT_SOURCE_DIR}/VVV.fbk"
-                 "${PROJECT_SOURCE_DIR}/osx_specific/vvv-struct-update.fdb"
+                 "${PROJECT_SOURCE_DIR}/vvv-struct-update.fdb"
                  "${PROJECT_SOURCE_DIR}/help/en/vvv.htb"
            DESTINATION . )
 
