@@ -26,6 +26,10 @@
 		<param name="Local" value="backup_and_restore.htm">
 		</OBJECT>
 	<LI> <OBJECT type="text/sitemap">
+		<param name="Name" value="Compact database">
+		<param name="Local" value="compact_database.htm">
+		</OBJECT>
+	<LI> <OBJECT type="text/sitemap">
 		<param name="Name" value="Command line switches">
 		<param name="Local" value="command_line_switches.htm">
 		</OBJECT>

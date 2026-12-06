@@ -249,9 +249,9 @@ again.
 Editing works as before: the first change switches the flag for the session
 (one quick re-attach — no restart, no visible effect), and the catalog is
 marked read-only again when you close it or exit the app. If the app is killed
-while editing, the next start repairs the flag. Catalogs created before this
-change are unflagged, so their first open rewrites the file once; the
-converter already produces flagged catalogs.
+while editing, the next start repairs the flag. Catalogs created by 2.0 and by
+the converter are flagged from the start; older ones take one write on their
+first open in a 2.0 build.
 
 While a catalog is open, the embedded engine holds it exclusively: starting a
 second VVV on the same catalog, or opening it while another program holds it,

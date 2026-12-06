@@ -1,0 +1,22 @@
+
+<HTML>
+<head>
+  <meta http-equiv="Content-Type" content="text/html; charset=windows-1252">
+  <meta http-equiv="Content-Language" content="en-us">
+  <meta name="GENERATOR" content="Microsoft FrontPage 4.0">
+  <meta name="ProgId" content="FrontPage.Editor.Document">
+  <title>Compact database</title></head>
+
+<BODY TOPMARGIN=4 BGCOLOR=#FFFFFF TEXT=#000000 VLINK=#000000 LINK=#000000 ALINK=#000000>
+<FONT FACE="Verdana, Arial, Lucida, Helvetica">
+
+<H2>Compact database</H2>
+<B>File/Compact Database</B> rebuilds the currently open catalog to reclaim space left behind by deleted and updated data. VVV backs up the catalog, restores the backup to a temporary file, checks that every table has the same number of rows as the original, then swaps the rebuilt catalog into place and reopens it.<P>
+
+The original catalog is kept next to the rebuilt one as <B>&lt;catalog name&gt;.pre-compact.bak</B>. Delete or move that file when you no longer need it. VVV refuses to start if a previous compaction's backup is still there.<P>
+
+Compaction needs roughly twice the catalog's size in free space on the drive and refuses to start if less is available. It can take several minutes; the progress window shows the elapsed time and warns that the application may briefly seem unresponsive. Do not close VVV until it finishes. The operation cannot be cancelled safely once files are being swapped, so the progress window has no close button.<P>
+
+Compaction is not available for a catalog on a server in another computer: run it on the server machine.<P>
+
+See also <A HREF="backup_and_restore.htm">Backup and restore</A>.</FONT></BODY></HTML>
