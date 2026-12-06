@@ -58,20 +58,23 @@ jobs:
 
       - name: Smoke test
         run: |
-          test -x build/install/vvv
-          test -x build/install/vvv-start.sh
+          test -x build/install/vvv || { echo "FAIL: build/install/vvv" >&2; ls -la build/install; exit 1; }
+          test -x build/install/vvv-start.sh || { echo "FAIL: vvv-start.sh" >&2; exit 1; }
           # TagLib travels with the tree and resolves through the RUNPATH
-          test -f build/install/lib/libtag.so.2
-          readelf -d build/install/vvv | grep -F '$ORIGIN/lib' >/dev/null
+          test -f build/install/lib/libtag.so.2 || { echo "FAIL: bundled TagLib" >&2; ls -la build/install/lib || true; exit 1; }
+          readelf -d build/install/vvv | grep -E 'RPATH|RUNPATH'
+          readelf -d build/install/vvv | grep -F '$ORIGIN/lib' >/dev/null || { echo "FAIL: RUNPATH" >&2; exit 1; }
           # no unresolved shared libraries in the binary itself
           if ldd build/install/vvv | grep "not found"; then
             echo "vvv has unresolved libraries" >&2; exit 1
           fi
           # the DEB has the program tree and the desktop integration
           deb="$(ls dist/evvvolved_*.deb)"
-          dpkg-deb --info "$deb" | grep -q 'Package: evvvolved'
-          dpkg-deb --contents "$deb" | grep -q 'opt/evvvolved/vvv$'
-          dpkg-deb --contents "$deb" | grep -q 'usr/share/applications/evvvolved.desktop'
+          echo "DEB: $deb"
+          dpkg-deb --info "$deb" | grep -E 'Package:|Version:|Architecture:|Depends:'
+          dpkg-deb --contents "$deb" | grep -E 'opt/evvvolved/(vvv$|vvv-start\.sh|lib/libtag)|usr/share/(applications|icons)' || true
+          dpkg-deb --contents "$deb" | grep -q 'opt/evvvolved/vvv$' || { echo "FAIL: program file not in package" >&2; exit 1; }
+          dpkg-deb --contents "$deb" | grep -q 'usr/share/applications/evvvolved.desktop' || { echo "FAIL: desktop entry not in package" >&2; exit 1; }
           # the upgrade-script database must be ODS 13 (bytes 0d 80 at offset
           # 18); an ODS 11 copy would break updates of older catalogs at runtime
           test "$(od -An -tx1 -j18 -N2 build/install/vvv-struct-update.fdb | tr -d ' \n')" = "0d80"

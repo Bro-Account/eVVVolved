@@ -211,7 +211,10 @@ if( UNIX AND NOT APPLE AND NOT TAGLIB_LIB MATCHES "\\.(a|lib)$" )
     set( VVV_TAGLIB_SONAME "libtag.so.2" )
   endif()
   message( STATUS "TagLib bundled as: " ${VVV_TAGLIB_SONAME} )
-  install( FILES "${TAGLIB_LIB}" DESTINATION lib RENAME "${VVV_TAGLIB_SONAME}" )
+  # install the real file, not the dev symlink: installing the symlink under
+  # its SONAME would create a self-referential libtag.so.2 -> libtag.so.2
+  get_filename_component( _taglib_real "${TAGLIB_LIB}" REALPATH )
+  install( FILES "${_taglib_real}" DESTINATION lib RENAME "${VVV_TAGLIB_SONAME}" )
   # make the bundled TagLib and the Firebird client resolve for the binary
   # itself as well, not only through vvv-start.sh's LD_LIBRARY_PATH
   set_target_properties( vvv PROPERTIES
