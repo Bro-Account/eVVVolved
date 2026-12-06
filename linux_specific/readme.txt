@@ -33,6 +33,11 @@ VVV does not need to be installed. Everything it needs is contained in its folde
 Just expand the program in a suitable folder and execute "vvv-start.sh".
 NOTE: do not start directly the vvv executable file because it would not work.
 
+On Debian-based distributions (Debian 13, Ubuntu 24.04 or newer) prefer the
+provided .deb package: "sudo apt install ./evvvolved_2.0.0.0_arm64.deb" installs
+the program under /opt/evvvolved and adds a menu entry. Remove it with
+"sudo apt remove evvvolved".
+
 The help file contains some instructions.
 
 How to start VVV from a menu entry:

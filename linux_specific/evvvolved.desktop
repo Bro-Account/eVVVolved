@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=eVVVolved
+GenericName=Volume Catalog
+Comment=Catalog the contents of removable volumes for offline browsing and searching
+Exec=/opt/evvvolved/vvv-start.sh %F
+TryExec=/opt/evvvolved/vvv-start.sh
+Icon=evvvolved
+Terminal=false
+Categories=Utility;FileTools;
+Keywords=catalog;volume;disk;files;search;
+StartupWMClass=vvv

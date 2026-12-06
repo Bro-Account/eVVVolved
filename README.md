@@ -128,27 +128,57 @@ runnable as-is. `build-x64/` holds the CMake build tree.
 
 Windows builds are 64-bit only since VVV 2.0.
 
+## Installing on Linux
+
+Releases provide a Debian package for arm64 and x64 (Debian 13, Ubuntu 24.04
+and newer; the build baseline is glibc 2.38):
+
+```bash
+sudo apt install ./evvvolved_2.0.0.0_arm64.deb
+```
+
+The package installs to `/opt/evvvolved`, adds an **eVVVolved** entry to the
+application menu and registers the icons. wxGTK 3.2 is the only system
+dependency (pulled in automatically); the Firebird 5 runtime, the Firebird 2.5
+conversion helper and TagLib are inside the package. Remove it again with
+`sudo apt remove evvvolved` — catalogs and settings stay in your home folder.
+
+The portable tarball is still available: extract it anywhere and run
+`vvv-start.sh` (wxGTK 3.2 must be installed). CI publishes the tarball and the
+`.deb` for both architectures with every green Linux build.
+
 ## Building on Linux
 
 Tested on Raspberry Pi OS (Debian 13, aarch64); x64 Linux works the same way.
-The distribution packages provide the toolchain and wxWidgets/TagLib; the
-Firebird runtimes come from the same self-contained `deps/` pattern as the
-other platforms:
+The distribution packages provide the toolchain and wxWidgets; TagLib 2 is
+bundled into the install tree, so an older system TagLib is fine. The Firebird
+runtimes come from the same self-contained `deps/` pattern as the other
+platforms:
 
 ```bash
 scripts/fetch-linux-deps.sh      # apt packages, TagLib if < 2.0, Firebird 5 runtime
                                  # and the Firebird 2.5 conversion helper
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/build/install"
 cmake --build build -j
-cmake --install build
+cmake --install build --component Unspecified
 build/install/vvv-start.sh       # sets the Firebird env and launches the app
+```
+
+Build the `.deb` from the same source tree (the package installs to
+`/opt/evvvolved`, hence the separate prefix):
+
+```bash
+cmake -S . -B build-deb -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/evvvolved
+cmake --build build-deb -j
+cpack --config build-deb/CPackConfig.cmake -G DEB
 ```
 
 The architecture is detected automatically (`deps/firebird-5.0.4-<arch>` and
 `deps/firebird-2.5-<arch>` with `<arch>` = arm64 or x64); pass
 `-DVVV_FIREBIRD_ROOT=…` / `-DVVV_FB25_ROOT=…` to override. The CI workflow
 `.github/workflows/linux.yml` builds both architectures (native arm64 runner
-plus x64) and uploads `vvv-linux-arm64` / `vvv-linux-x64` tarball artifacts.
+plus x64) and uploads `vvv-linux-arm64` / `vvv-linux-x64` artifacts with the
+tarball and the `.deb`.
 
 ### Installer
 

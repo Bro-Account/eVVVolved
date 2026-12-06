@@ -8,8 +8,9 @@
 # scripts/fetch-firebird25.sh, so unlike the Windows artifact these do
 # include the helper. Dependency provisioning lives in
 # scripts/fetch-linux-deps.sh on purpose: it is the same script used for
-# local setup. The artifacts need the distribution wxWidgets/TagLib
-# libraries at run time, like a locally built tree.
+# local setup. The artifacts bundle TagLib but still need the distribution
+# wxWidgets/GTK 3 libraries at run time, like a locally built tree. The DEB
+# declares that dependency and installs the program under /opt/evvvolved.
 name: linux-build
 
 on:
@@ -46,18 +47,31 @@ jobs:
       - name: Build and stage
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$PWD/build/install"
+            -DCMAKE_INSTALL_PREFIX=/opt/evvvolved
           cmake --build build -j4
-          cmake --install build
+          # portable tree (without the desktop component, which installs to
+          # /usr/share) and the Debian package (installs to /opt/evvvolved)
+          cmake --install build --prefix "$PWD/build/install" \
+            --component Unspecified
+          cpack --config build/CPackConfig.cmake -G DEB -B "$PWD/dist"
+          ls -lh dist
 
       - name: Smoke test
         run: |
           test -x build/install/vvv
           test -x build/install/vvv-start.sh
+          # TagLib travels with the tree and resolves through the RUNPATH
+          test -f build/install/lib/libtag.so.2
+          readelf -d build/install/vvv | grep -F '$ORIGIN/lib' >/dev/null
           # no unresolved shared libraries in the binary itself
           if ldd build/install/vvv | grep "not found"; then
             echo "vvv has unresolved libraries" >&2; exit 1
           fi
+          # the DEB has the program tree and the desktop integration
+          deb="$(ls dist/evvvolved_*.deb)"
+          dpkg-deb --info "$deb" | grep -q 'Package: evvvolved'
+          dpkg-deb --contents "$deb" | grep -q 'opt/evvvolved/vvv$'
+          dpkg-deb --contents "$deb" | grep -q 'usr/share/applications/evvvolved.desktop'
           # the upgrade-script database must be ODS 13 (bytes 0d 80 at offset
           # 18); an ODS 11 copy would break updates of older catalogs at runtime
           test "$(od -An -tx1 -j18 -N2 build/install/vvv-struct-update.fdb | tr -d ' \n')" = "0d80"
@@ -111,5 +125,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: vvv-linux-${{ matrix.arch }}
-          path: vvv-linux-${{ matrix.arch }}.tar.gz
+          path: |
+            vvv-linux-${{ matrix.arch }}.tar.gz
+            dist/*.deb
           if-no-files-found: error

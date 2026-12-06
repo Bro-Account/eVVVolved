@@ -195,6 +195,29 @@ endif()
 
 # installation stuff
 
+# Linux ships the bundled TagLib shared library, because a binary built here
+# records the library's SONAME (libtag.so.2) and older distributions still
+# provide TagLib 1.x (libtag.so.1) only. wxGTK stays a system dependency (see
+# the DEB metadata in the top-level CMakeLists.txt): it is the desktop
+# toolkit and pulls in the whole GTK stack.
+if( UNIX AND NOT APPLE AND NOT TAGLIB_LIB MATCHES "\\.(a|lib)$" )
+  execute_process( COMMAND readelf -d "${TAGLIB_LIB}"
+                   OUTPUT_VARIABLE _taglib_dynamic ERROR_QUIET )
+  string( REGEX MATCH "SONAME[^]]*\\[(libtag\\.so[^]]*)\\]"
+                  _ "${_taglib_dynamic}" )
+  if( CMAKE_MATCH_1 )
+    set( VVV_TAGLIB_SONAME "${CMAKE_MATCH_1}" )
+  else()
+    set( VVV_TAGLIB_SONAME "libtag.so.2" )
+  endif()
+  message( STATUS "TagLib bundled as: " ${VVV_TAGLIB_SONAME} )
+  install( FILES "${TAGLIB_LIB}" DESTINATION lib RENAME "${VVV_TAGLIB_SONAME}" )
+  # make the bundled TagLib and the Firebird client resolve for the binary
+  # itself as well, not only through vvv-start.sh's LD_LIBRARY_PATH
+  set_target_properties( vvv PROPERTIES
+    INSTALL_RPATH "$ORIGIN/lib;$ORIGIN/firebird/lib" )
+endif()
+
 install( TARGETS vvv DESTINATION . )
 
 if( APPLE )
@@ -229,6 +252,18 @@ if( UNIX AND NOT APPLE )
   install( FILES ${PROJECT_SOURCE_DIR}/linux_specific/vvv-start.sh
                  DESTINATION . PERMISSIONS OWNER_EXECUTE OWNER_WRITE OWNER_READ GROUP_EXECUTE
                                            GROUP_READ WORLD_READ WORLD_EXECUTE )
+
+  # Desktop integration: the DEB installs the menu entry and the icons into
+  # the system theme (absolute paths, outside the /opt/evvvolved tree).
+  # Deliberately a separate component, so a plain portable tree can be staged
+  # with `cmake --install --component Unspecified` and stays self-contained.
+  install( FILES ${PROJECT_SOURCE_DIR}/linux_specific/evvvolved.desktop
+           DESTINATION /usr/share/applications COMPONENT desktop )
+  foreach( _size 16 32 48 64 128 256 )
+    install( FILES ${PROJECT_SOURCE_DIR}/src/graphics/vvv-icon-${_size}.png
+             DESTINATION /usr/share/icons/hicolor/${_size}x${_size}/apps
+             RENAME evvvolved.png COMPONENT desktop )
+  endforeach()
 
   # License texts of the program itself (COPYING) and of every third-party
   # component shipped next to the app; same layout as the Windows install.
