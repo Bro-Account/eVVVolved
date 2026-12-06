@@ -52,6 +52,9 @@ if( UNIX AND NOT APPLE )
        "Catalog the contents of removable volumes for offline browsing" )
   set( CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/Bro-Account/eVVVolved" )
   set( CPACK_RESOURCE_FILE_LICENSE "${PROJECT_SOURCE_DIR}/COPYING" )
+  # CPack ignores CMAKE_INSTALL_PREFIX inside packages and uses this prefix;
+  # the DEB default (/usr) would scatter the program tree over /usr.
+  set( CPACK_PACKAGING_INSTALL_PREFIX "/opt/evvvolved" )
   set( CPACK_DEBIAN_PACKAGE_NAME "evvvolved" )
   set( CPACK_DEBIAN_PACKAGE_MAINTAINER "${CPACK_PACKAGE_CONTACT}" )
   set( CPACK_DEBIAN_PACKAGE_SECTION "utils" )
