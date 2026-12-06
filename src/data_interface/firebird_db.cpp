@@ -150,22 +150,25 @@ void CFirebirdDB::Connect(void) {
 	}
 }
 
-bool CFirebirdDB::TestServerConnection( wxString serverName ) {
-	bool retVal;
+bool CFirebirdDB::TestServerConnection( wxString serverName, wxString userName, wxString password ) {
+	// Attaching to a database that does not exist still tells us whether the
+	// server answered and whether it accepted the login.
+	IBPP::Database db = IBPP::DatabaseFactory( CUtils::wx2std(serverName), "vvv-connection-probe", CUtils::wx2std(userName), CUtils::wx2std(password) );
 
-	// try to connect to a non existing database with random username and password, just to see if we can find the server
-	IBPP::Database db = IBPP::DatabaseFactory( CUtils::wx2std(serverName), "aasnmnfurhdtr", "dnmcunfjf", "mdsifnfj" );
-
-	retVal = true;
 	try {
 		db->Connect();
 		db->Disconnect();
 	}
 	catch( IBPP::SQLException& e ) {
-		if( e.EngineCode() == 335544721 )
-			retVal = false;
+		// 335544721: host unreachable; 335544472: invalid user or password.
+		// Other errors (such as "database not found") mean the login worked.
+		if( e.EngineCode() == 335544721 || e.EngineCode() == 335544472 )
+			return false;
 	}
-	return retVal;
+	catch( IBPP::LogicException& ) {
+		return false;
+	}
+	return true;
 }
 
 void CFirebirdDB::Disconnect(void) {

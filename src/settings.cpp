@@ -532,7 +532,7 @@ void CDialogSettings::OnDsTestConnectionClick( wxCommandEvent& WXUNUSED(event) )
 		return;
 	}
 
-	if( !CBaseDB::GetDatabase()->TestServerConnection(sn) )
+	if( !CBaseDB::TestServerConnection( sn, m_UsernameCtrl->GetValue(), m_PasswordCtrl->GetValue() ) )
 		CUtils::MsgErr( _("Unable to connect to the server" ) );
 	else
 		CUtils::MsgInfo( _("Server connection successful") );

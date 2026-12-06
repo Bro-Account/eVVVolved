@@ -443,7 +443,24 @@ public:
 		wxString serverName;
 		wxString userName;
 		wxString password;
-		bool IsLocalhost() { return (serverName == wxT("localhost")) || (serverName == wxT("127.0.0.1")); }
+		// Accepts the usual spellings of the local server, with an optional
+		// port/host suffix (host/3050, host:3050, [::1]).
+		bool IsLocalhost() {
+			wxString host = serverName;
+			int slash = host.Find( wxT('/') );
+			if( slash != wxNOT_FOUND ) host = host.Left( slash );
+			if( host.StartsWith( wxT("[") ) ) {
+				int close = host.Find( wxT(']') );
+				if( close != wxNOT_FOUND ) host = host.Mid( 1, close - 1 );
+			}
+			else {
+				int colon = host.Find( wxT(':') );
+				if( colon != wxNOT_FOUND && host.Mid( colon + 1 ).IsNumber() ) host = host.Left( colon );
+			}
+			return host.IsSameAs( wxT("localhost"), false ) ||
+			       host.IsSameAs( wxT("127.0.0.1"), false ) ||
+			       host.IsSameAs( wxT("::1"), false );
+		}
 		// set the correct value in the database access strings
 		void GetConnectionData( wxString& serverName, wxString& userName, wxString& password );
 	} DBConnectionData;

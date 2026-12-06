@@ -870,7 +870,9 @@ bool CMainFrame::Create( wxWindow* parent, wxWindowID id, const wxString& captio
 
 	// checks to see if a catalog name has been passed in the command line
 	// or if the program must reload the last used catalog
-	wxString catalogName = wxGetApp().GetParameterCatalog();
+	// A server catalog name is a server-side path or alias; only local names
+	// may be resolved to an absolute path on this machine.
+	wxString catalogName = wxGetApp().GetParameterCatalog( DBConnectionData.connectToServer );
 	if( catalogName.empty() && m_reopenLastUsedCatalog && (m_fileHistory->GetCount() > 0) ) {
 		// no parameter passed, looks for auto load of last used catalog
 		catalogName = m_fileHistory->GetHistoryFile( 0 );
@@ -2445,6 +2447,14 @@ void CMainFrame::OpenDatabase( wxString fileName, int expectedVersion ) {
 	if( dbVersion < expectedVersion ) {
 		// we need to upgrade the database
 
+		// The scripts live in a file next to this program: a server on another
+		// machine cannot open that client-side path. Refuse here instead of
+		// failing with an obscure engine error in UpgradeDatabase().
+		if( DBConnectionData.connectToServer && !DBConnectionData.IsLocalhost() ) {
+			CUtils::MsgErr( _("This catalog has been created with a previous version of the program and it needs to be upgraded, but the file containing the upgrades list is missing.\n\nYou can try reinstalling the program to solve this problem.") );
+			return;
+		}
+
 		if( !wxFileExists(CUtils::GetStructUpdateDbName() ) ) {
 			CUtils::MsgErr( _("This catalog has been created with a previous version of the program and it needs to be upgraded, but the file containing the upgrades list is missing.\n\nYou can try reinstalling the program to solve this problem.") );
 			return;
@@ -3670,7 +3680,7 @@ void CMainFrame::OnPreferencesClick( wxCommandEvent& WXUNUSED(event) )
     dlg.SetAlternateRowColors( m_AlternateRowColors );
 	dlg.SetAppearance( m_Appearance );
 	dlg.SetFolderColor( m_FolderIconColor );
-	if( dlg.ShowModal() ) {
+	if( dlg.ShowModal() == wxID_OK ) {
 		m_reopenLastUsedCatalog = dlg.GetReopenCatalog();
 		m_amdColumnsToShow = dlg.GetAmdColumnsToShow();
 		DBConnectionData.connectToServer = dlg.GetConnectServer();

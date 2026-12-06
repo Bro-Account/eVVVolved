@@ -194,10 +194,9 @@ bool CVvvApp::OnInit()
 	}
 	else {
 		if( cmdParser.GetParamCount() > 0 ) {
+			// keep the name as typed: a server catalog is a server-side path
+			// or alias, and resolving it on this machine would be wrong
 			m_CatalogName = cmdParser.GetParam(0);
-			wxFileName fName( m_CatalogName );
-			fName.Normalize( wxPATH_NORM_LONG | wxPATH_NORM_DOTS | wxPATH_NORM_TILDE | wxPATH_NORM_ABSOLUTE );
-			m_CatalogName = fName.GetFullPath();
 		}
         else {
 			m_CatalogName = wxEmptyString;
@@ -390,7 +389,8 @@ int CVvvApp::OnRun() {
 	if( m_CLIUpdate ) {
 		// update a volume without showing a GUI and return
 		try {
-			return UpdateVolume( m_CatalogName, m_VolumeName, m_VolumePath );
+			wxString catalogName = GetParameterCatalog( mainWindow != NULL && mainWindow->DBConnectionData.connectToServer );
+			return UpdateVolume( catalogName, m_VolumeName, m_VolumePath );
 		}
 		catch( CDataErrorException& e ) {
 			CUtils::MsgStderr( CUtils::std2wx( e.what() ) );

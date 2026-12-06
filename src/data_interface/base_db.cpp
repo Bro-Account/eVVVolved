@@ -50,6 +50,10 @@ CBaseDB* CBaseDB::GetDatabase(void) {
 	return _instance;
 }
 
+bool CBaseDB::TestServerConnection( wxString serverName, wxString userName, wxString password ) {
+	return CFirebirdDB::TestServerConnection( serverName, userName, password );
+}
+
 
 void CBaseDB::CreateFirebirdDatabaseOnDisk( wxString serverName, wxString userName, wxString password, wxString backupName, wxString databaseName, ProgressCallback progress ) {
 	CFirebirdDB::CreateDatabaseOnDisk( serverName, userName, password, backupName, databaseName, progress );

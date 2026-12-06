@@ -35,8 +35,8 @@ public:
 	CFirebirdDB( wxString serverName, wxString databaseName, wxString userName, wxString password );
 	~CFirebirdDB(void);
 
-	// tries to connect to a server: it returns true if the connection is succesful, false otherwise
-	bool TestServerConnection( wxString serverName );
+	// tries to connect to a server with the given credentials
+	static bool TestServerConnection( wxString serverName, wxString userName, wxString password );
 	
 	// connects to the database, thows an exception in case of error
 	void Connect(void);

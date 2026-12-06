@@ -61,8 +61,10 @@ public:
 	// disconnects from the database
 	virtual void Disconnect(void) = 0;
 
-	// tries to connect to a server: it returns true if the connection is succesful, false otherwise
-	virtual bool TestServerConnection( wxString serverName ) = 0;
+	// Tries to connect to a server with the given credentials: true when the
+	// server answers and accepts the login. Static so the settings dialog can
+	// test a connection before any catalog has been opened.
+	static bool TestServerConnection( wxString serverName, wxString userName, wxString password );
 
 	// returns true if the catalog is currently read-only: the engine then
 	// guarantees that it does not write anything to the file

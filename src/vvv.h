@@ -46,6 +46,7 @@
 #include "wx/image.h"
 #include "mainframe.h"
 ////@end includes
+#include "wx/filename.h"
 
 #include "wx/help.h"
 #include "wx/html/helpctrl.h"
@@ -93,7 +94,17 @@ public:
     virtual int OnExit();
 
 	// returns the name of the catalog passed in the command line (or "" if none)
-	wxString GetParameterCatalog() { return m_CatalogName; }
+	// Returns the catalog name from the command line. Local names are resolved
+	// to absolute paths; server names are server-side paths or aliases.
+	wxString GetParameterCatalog( bool remote = false ) {
+		wxString name = m_CatalogName;
+		if( !remote && !name.empty() ) {
+			wxFileName fName( name );
+			fName.Normalize( wxPATH_NORM_LONG | wxPATH_NORM_DOTS | wxPATH_NORM_TILDE | wxPATH_NORM_ABSOLUTE );
+			name = fName.GetFullPath();
+		}
+		return name;
+	}
 
 	// return the name of the settings file (or "" if none). used for the portable version
 	wxString GetSettingsFileName() { return m_SettingsFileName; }
