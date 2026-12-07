@@ -200,7 +200,7 @@ private:
 	void ExportOneVirtualFolder( wxTextOutputStream& fout, wxString separator, long virtualFolderID );
 
 	// formats a string for correct CSV structure
-	wxString FormatStringForCSV( wxString& s );
+	wxString FormatStringForCSV( wxString s );
 
 };
 

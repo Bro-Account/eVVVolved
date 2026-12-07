@@ -405,6 +405,10 @@ void CFileInformationDialog::ShowFolderData()
             CFiles file;
             file.DBStartMultiRowQuery( sql, true );
             dateTime = file.DateTime;
+            // end the implicit transaction of the query (only reading to EOF
+            // does that): it would otherwise block later edits of a read-only
+            // catalog for the rest of the session
+            file.DBFinishQuery();
 
 	        AddLCRow( _("Folder date"), file.DateTime.FormatDate() + wxT(" ") + file.DateTime.FormatTime() );
             wxLongLong size = CPaths::GetFullSize( file.PathFileID );

@@ -288,16 +288,11 @@ wxString CUtils::ConvertSecondsToTimeString( int seconds )
 		m -= 60;
 		h++;
 	}
-	wxDateTime dt( h, m, s );
-	wxString sl = dt.FormatTime();
-	wxString stmp;
-	if( sl.StartsWith(wxT("0.0"), &stmp) )
-		sl = stmp;
-	else {
-		if( sl.StartsWith(wxT("0."), &stmp) )
-			sl = stmp;
-	}
-	return sl;
+	// format manually: wxDateTime cannot represent 24 hours or more (the
+	// hour field wraps/asserts), and audio books can be that long
+	if( h > 0 )
+		return wxString::Format( wxT("%02d:%02d:%02d"), h, m, s );
+	return wxString::Format( wxT("%02d:%02d"), m, s );
 }
 
 void CUtils::PrepareImageForRescale( wxImage &img )

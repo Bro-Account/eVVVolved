@@ -149,6 +149,13 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxS
 	const wxString findPath = GetFindFirstPath( winPath );
 	WIN32_FIND_DATAW ffd;
 	HANDLE sh = FindFirstFileW( findPath.wc_str(), &ffd );
+	if( sh == INVALID_HANDLE_VALUE && GetLastError() != ERROR_FILE_NOT_FOUND ) {
+		// Unreadable folder: do not treat it as empty, the deletion pass below
+		// would remove all of its cataloged entries. Keep them untouched.
+		// (A truly empty folder also fails with ERROR_FILE_NOT_FOUND, which is
+		// the normal "all its files are gone" case.)
+		return;
+	}
 	if( sh != INVALID_HANDLE_VALUE ) {
 		do {
 			const wxString name( ffd.cFileName );
@@ -157,7 +164,15 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxS
 
 			ffi = folderFiles.find( name );
 
-			if( ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ) {
+			if( ( ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ) &&
+			    ( ffd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT ) ) {
+				// Junction/symlinked folder: never follow it (self-referencing
+				// junctions recurse forever and duplicate whole trees). Keep an
+				// already cataloged entry so an update does not delete it.
+				if( ffi != folderFiles.end() )
+					ffi->second.IsStillThere = true;
+			}
+			else if( ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY ) {
 				// subfolder
 				wxFileName dirName( path, wxEmptyString );
 				dirName.AppendDir( name );

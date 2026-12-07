@@ -525,7 +525,9 @@ void CDialogExportData::ExportSelectedVirtualFolder( wxTextOutputStream& fout, w
 	ExportOneVirtualFolder( fout, separator, virtualFolderID );
 }
 
-wxString CDialogExportData::FormatStringForCSV( wxString& s ) {
+// takes the string by value: callers reuse their variables for every row, so
+// doubling the quotes in place would grow them row after row
+wxString CDialogExportData::FormatStringForCSV( wxString s ) {
 	s.Replace( wxT("\""), wxT("\"\"") );
 	return wxT("\"") + s + wxT("\"");
 }

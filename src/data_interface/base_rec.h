@@ -85,6 +85,9 @@ public:
 	void DBStartMultiRowQuery( wxString sql, bool readOnly );
 	// moves to the next row, possibly setting EOF
 	void DBNextRow(void);
+	// reads the remaining rows: ends the implicit transaction of a multi-row
+	// query that the caller does not need in full
+	void DBFinishQuery(void);
 
 	// doubles single-quote characters in a string, used to create SQL statements
 	static wxString ExpandSingleQuotes( wxString txt );

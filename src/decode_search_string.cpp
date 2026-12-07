@@ -96,6 +96,8 @@ bool CDecodeSearchString::DecodeString()
 	
 	wxString sep = wxT(" ");
 	size_t pos = 0;	// current position in the string
+	if( m_SearchText.empty() )
+		return true;	// no tokens
 	size_t lastPos = m_SearchText.Len() - 1;	// last valid index in the string
 
 	// skip leading white spaces
@@ -132,7 +134,7 @@ bool CDecodeSearchString::DecodeString()
 		if( m_SearchText[pos] == _T('"') ) {
 			// look for a sentence
 			size_t newPos = FindSentence( m_SearchText, pos );
-			if( pos > lastPos ) return false;	// uncorrect string
+			if( newPos > lastPos ) return false;	// unterminated quoted string
 			size_t len = newPos - pos - 1;
 			if( len > 0 ) {
 				// not an empty string
@@ -201,8 +203,16 @@ wxString CDecodeSearchString::ProcessOneContainer( const wxString& columnName, s
 			s += wxT(" = '" );
 		else
 			s += wxT(" LIKE '" );
-		wxString stmp = CUtils::ExpandSingleQuotes( *iter );
-		stmp = CBaseRec::EscapeWildcards( stmp, wxT("/") );
+		// escape exactly once, in the right order: the SQL quote first, then
+		// the LIKE escape character itself, then the wildcards. Equality does
+		// not use LIKE, so there is nothing to escape but the quote.
+		wxString stmp = *iter;
+		stmp.Replace( wxT("'"), wxT("''"), true );
+		if( fsk != CMainFrame::fskIsEqual ) {
+			stmp.Replace( wxT("/"), wxT("//"), true );
+			stmp.Replace( wxT("_"), wxT("/_"), true );
+			stmp.Replace( wxT("%"), wxT("/%"), true );
+		}
 		stmp = AddWildcards( stmp, fsk );
 		s += stmp;
 		if( fsk == CMainFrame::fskIsEqual )

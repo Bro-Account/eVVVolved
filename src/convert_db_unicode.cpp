@@ -525,6 +525,10 @@ void CUtils::ConvertDbToUnicode( wxString oldDB, wxString newDB ) {
 	Database dbOut = DatabaseFactory( "", wx2std(newDB), "SYSDBA", "masterkey" );
 
 	dbIn->Connect();
+	// The target was restored from VVV.fbk, which is stored with the read-only
+	// header flag (gbak preserves it): this conversion writes into it, so the
+	// flag must be overridden for this attachment.
+	dbOut->SetAttachReadOnlyMode( false );
 	dbOut->Connect();
 
 	CopyVolumes( dbIn, dbOut );

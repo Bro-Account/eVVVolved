@@ -34,7 +34,7 @@ protected:
 
 public:
 
-	CNullableLong(void) { is_null = true; }
+	CNullableLong(void) { value = 0; is_null = true; }
 	CNullableLong(long value) { is_null = false; this->value = value; }
 
 	void SetNull( bool isNull ) { is_null = isNull; }

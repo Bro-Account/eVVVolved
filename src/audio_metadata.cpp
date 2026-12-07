@@ -40,14 +40,15 @@ static wxString TagLibString2wx( const TagLib::String &ts )
 bool CAudioMetadata::IsAudioExtension( const wxString &ext )
 {
 	if( m_AudioExtensions.GetCount() == 0 ) {
-		// list is empty, fill it
+		// list is empty, fill it (TagLib returns lowercase extensions)
 		TagLib::StringList list = TagLib::FileRef::defaultFileExtensions();
 		for( size_t k = 0; k < list.size(); k++ ) {
-			m_AudioExtensions.Add( TagLibString2wx(list[k]) );
+			m_AudioExtensions.Add( TagLibString2wx(list[k]).Lower() );
 		}
 	}
 
-	int i = m_AudioExtensions.Index( ext );
+	// wxFileName::GetExt() keeps the original case: SONG.MP3 is audio too
+	int i = m_AudioExtensions.Index( ext.Lower() );
 	return (i != wxNOT_FOUND);
 }
 

@@ -298,6 +298,10 @@ void CDialogCatalogVolume::OnButtonCatalogClick( wxCommandEvent& WXUNUSED(event)
 		CUtils::MsgErr( _("The volume name is missing") );
 		return;
 	}
+	if( !wxDirExists( path ) ) {
+		CUtils::MsgErr( _("The volume path does not exists") );
+		return;
+	}
 
 	wxBusyCursor bc;
 	CLongTaskBeep ltb;
@@ -310,13 +314,17 @@ void CDialogCatalogVolume::OnButtonCatalogClick( wxCommandEvent& WXUNUSED(event)
 		cvf.CatalogVolume( path, vn );
 	}
 	catch( CDataErrorException& e ) {
+		// re-enable the controls for every error: the dialog must stay closable
+		EnableDisableControls( true );
 		if( e.GetErrorCause() == CDataErrorException::ecUnique ) {
-			EnableDisableControls( true );
 			CUtils::MsgErr( _("This volume name is already present in the database") );
 			return;
 		}
-		else
-			throw;
+		throw;
+	}
+	catch( ... ) {
+		EnableDisableControls( true );
+		throw;
 	}
 
 	EnableDisableControls( true );

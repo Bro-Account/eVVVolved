@@ -67,7 +67,14 @@ void CBaseRec::FB_DBStartMultiRowQuery( wxString sql, bool readOnly ) {
 	if( !TransactionAlreadyStarted )
 		db->TransactionStart( readOnly );
 	FB_st = StatementFactory( db->GetIBPPDB(), db->TransactionGetReference() );
-	FB_st->Execute( CUtils::DBwx2std(sql) );
+	try {
+		FB_st->Execute( CUtils::DBwx2std(sql) );
+	}
+	catch( ... ) {
+		if( !TransactionAlreadyStarted )
+			db->TransactionRollback();
+		throw;
+	}
 	FB_FetchRow();
 }
 
@@ -116,8 +123,15 @@ bool CBaseRec::FB_QueryReturnsNoRows( wxString sql ) {
 	}
 
 	Statement st = StatementFactory( db->GetIBPPDB(), db->TransactionGetReference() );
-	st->Execute( CUtils::DBwx2std(sql) );
-	retVal = !st->Fetch();
+	try {
+		st->Execute( CUtils::DBwx2std(sql) );
+		retVal = !st->Fetch();
+	}
+	catch( ... ) {
+		if( !inTransaction )
+			db->TransactionRollback();
+		throw;
+	}
 
 	if( !inTransaction ) {
 		db->TransactionCommit();

@@ -55,7 +55,7 @@ void CVirtualPaths::FB_DbInsert(void) {
 	}
 	catch( IBPP::SQLException& e ) {
 		// catches exceptions in order to convert interesting ones
-		db->TransactionRollback();
+		if( !inTransaction ) db->TransactionRollback();
 		CDataErrorException::ErrorCause ec;
 		if( CDataErrorException::ConvertFirebirdError( e.EngineCode(), ec )  )
 			throw CDataErrorException( e.ErrorMessage(), ec );
@@ -115,7 +115,7 @@ void CVirtualPaths::FB_DbDelete(void)
 	}
 	catch( IBPP::SQLException& e ) {
 		// catches exceptions in order to convert interesting ones
-		db->TransactionRollback();
+		if( !inTransaction ) db->TransactionRollback();
 		CDataErrorException::ErrorCause ec;
 		if( CDataErrorException::ConvertFirebirdError( e.EngineCode(), ec )  )
 			throw CDataErrorException( e.ErrorMessage(), ec );
@@ -182,7 +182,7 @@ void CVirtualPaths::FB_AppendPhysicalPath( long PhysicalPathID, long VirtualPath
 	}
 	catch( IBPP::SQLException& e ) {
 		// catches exceptions in order to convert interesting ones
-		db->TransactionRollback();
+		if( !inTransaction ) db->TransactionRollback();
 		CDataErrorException::ErrorCause ec;
 		if( CDataErrorException::ConvertFirebirdError( e.EngineCode(), ec )  )
 			throw CDataErrorException( e.ErrorMessage(), ec );
@@ -215,7 +215,7 @@ void CVirtualPaths::FB_AppendVolume( long VolumeID, long PhysicalPathID, long Vi
 	}
 	catch( IBPP::SQLException& e ) {
 		// catches exceptions in order to convert interesting ones
-		db->TransactionRollback();
+		if( !inTransaction ) db->TransactionRollback();
 		CDataErrorException::ErrorCause ec;
 		if( CDataErrorException::ConvertFirebirdError( e.EngineCode(), ec )  )
 			throw CDataErrorException( e.ErrorMessage(), ec );
@@ -248,7 +248,7 @@ void CVirtualPaths::FB_Rename( long VirtualPathID, wxString newName ) {
 	}
 	catch( IBPP::SQLException& e ) {
 		// catches exceptions in order to convert interesting ones
-		db->TransactionRollback();
+		if( !inTransaction ) db->TransactionRollback();
 		CDataErrorException::ErrorCause ec;
 		if( CDataErrorException::ConvertFirebirdError( e.EngineCode(), ec )  )
 			throw CDataErrorException( e.ErrorMessage(), ec );
@@ -287,7 +287,7 @@ void CVirtualPaths::FB_AddPhysicalFile( long PhysicalFileID, long VirtualPathID 
 	}
 	catch( IBPP::SQLException& e ) {
 		// catches exceptions in order to convert interesting ones
-		db->TransactionRollback();
+		if( !inTransaction ) db->TransactionRollback();
 		CDataErrorException::ErrorCause ec;
 		if( CDataErrorException::ConvertFirebirdError( e.EngineCode(), ec )  )
 			throw CDataErrorException( e.ErrorMessage(), ec );

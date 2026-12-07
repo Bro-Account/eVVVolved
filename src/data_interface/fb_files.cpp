@@ -92,7 +92,7 @@ void CFiles::FB_DbDelete(void)
 	}
 	catch( IBPP::SQLException& e ) {
 		// catches exceptions in order to convert interesting ones
-		db->TransactionRollback();
+		if( !inTransaction ) db->TransactionRollback();
 		CDataErrorException::ErrorCause ec;
 		if( CDataErrorException::ConvertFirebirdError( e.EngineCode(), ec )  )
 			throw CDataErrorException( e.ErrorMessage(), ec );
@@ -227,11 +227,13 @@ long CFiles::FB_GetPathID( long FileID )
 	IBPP::Statement st = StatementFactory( db->GetIBPPDB(), db->TransactionGetReference() );
 	st->Execute( CUtils::DBwx2std(sql) );
 
-	int64_t tmp;
-	long retVal;
-	st->Fetch();
-	st->Get( "PATH_ID", tmp );
-	retVal = (long) tmp;
+	int64_t tmp = 0;
+	long retVal = -1;
+	// PATH_ID is NULL for virtual-folder rows: keep -1 instead of a stale value
+	if( st->Fetch() && !st->IsNull( "PATH_ID" ) ) {
+		st->Get( "PATH_ID", tmp );
+		retVal = (long) tmp;
+	}
 	if( !transAlreadyStarted ) {
 		CFirebirdDB* db = (CFirebirdDB*) CBaseDB::GetDatabase();
 		db->TransactionCommit();

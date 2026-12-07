@@ -24,6 +24,9 @@
 
 CBaseRec::CBaseRec(void)
 {
+	// no query has run yet: "no rows" is the safe default (a loop over an
+	// unstarted query would never end with eof == false)
+	eof = true;
 	TransactionAlreadyStarted = false;
 }
 
@@ -115,4 +118,10 @@ void CBaseRec::DBNextRow(void) {
 			FB_DBNextRow();
 			break;
 	}
+}
+
+void CBaseRec::DBFinishQuery(void) {
+	// reading to EOF is what commits the implicit read transaction
+	while( !IsEOF() )
+		DBNextRow();
 }

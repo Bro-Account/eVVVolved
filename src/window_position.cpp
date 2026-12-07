@@ -21,6 +21,7 @@
 */
 
 #include <wx/gdicmn.h>
+#include <wx/display.h>
 #include <wx/math.h>
 #include "window_position.h"
 #include "utils.h"
@@ -92,18 +93,17 @@ void CWindowPosition::RestorePosition( void ) {
 }
 
 bool CWindowPosition::CheckCoordinates( int x, int y, int w, int h ) {
-	
-	bool retVal = true;
-	int dw, dh;
+	if( w < 100 || h < 100 )
+		return false;
 
-	wxDisplaySize( &dw, &dh );
-	if( x > (dw - 200) ) retVal = false;
-	if( y > (dh - 200) ) retVal = false;
-	if( x < 0 ) retVal = false;
-	if( y < 50 ) retVal = false;
-	if( w < 100 ) retVal = false;
-	if( h < 100 ) retVal = false;
-
-	return retVal;
+	// Check against every display, not only the primary one: a window on a
+	// monitor left of or above the primary has negative coordinates.
+	wxRect rect( x, y, w, h );
+	for( unsigned int i = 0; i < wxDisplay::GetCount(); i++ ) {
+		wxRect visible = rect.Intersect( wxDisplay( i ).GetClientArea() );
+		if( visible.width >= 100 && visible.height >= 50 )
+			return true;
+	}
+	return false;
 }
 

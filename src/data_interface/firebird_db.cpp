@@ -199,7 +199,7 @@ void CFirebirdDB::SetReadOnly( bool readOnly ) {
 		db->Connect();
 		isReadOnly = readOnly;
 	}
-	catch( IBPP::SQLException& ) {
+	catch( IBPP::Exception& ) {
 		// Changing the flag needs exclusive access. Reopen in the previous mode
 		// so the caller can keep using the catalog, then report the failure.
 		db = DatabaseFactory( CUtils::wx2std(serverName), CUtils::wx2std(databaseName), CUtils::wx2std(userName), CUtils::wx2std(password) );
@@ -231,15 +231,21 @@ void CFirebirdDB::TransactionStart( bool readOnly ) {
 }
 
 void CFirebirdDB::TransactionCommit(void) {
+	if( tr == NULL )
+		return;
 	tr->Commit();
 	tr = NULL;
 }
 
 void CFirebirdDB::TransactionCommitRetain(void) {
+	if( tr == NULL )
+		return;
 	tr->CommitRetain();
 }
 
 void CFirebirdDB::TransactionRollback(void) {
+	if( tr == NULL )
+		return;
 	tr->Rollback();
 	tr = NULL;
 }
@@ -277,16 +283,16 @@ void CFirebirdDB::BackupDatabase( wxString serverName, wxString userName, wxStri
 
 
 int CFirebirdDB::GetDatabaseVersion(void) {
-	int64_t tmp;
-	int currentVersion;
+	int64_t tmp = 0;
+	int currentVersion = 0;
 
 	TransactionStart();
 	Statement st = StatementFactory( GetIBPPDB(), TransactionGetReference() );
 	try {
 		st->Prepare( "SELECT DB_VERSION FROM SERVICE WHERE SERVICE_ID = 1" );
 		st->Execute();
-		st->Fetch();
-		st->Get( "DB_VERSION", tmp );
+		if( st->Fetch() && !st->IsNull( "DB_VERSION" ) )
+			st->Get( "DB_VERSION", tmp );
 		currentVersion = tmp;
 	}
 	catch( IBPP::SQLException& e ) {
@@ -300,8 +306,10 @@ int CFirebirdDB::GetDatabaseVersion(void) {
 			st->ExecuteImmediate( "INSERT INTO SERVICE (SERVICE_ID, DB_VERSION) VALUES (1, 0)" );
 			currentVersion = 0;
 		}
-		else
+		else {
+			TransactionRollback();
 			throw;
+		}
 	}
 	TransactionCommit();
 
@@ -335,6 +343,13 @@ void CFirebirdDB::UpgradeDatabase( int currentVersion, int finalDBVersion ) {
 	upgTr->Commit();
 	upgDb->Disconnect();
 
+	if( scripts.IsEmpty() ) {
+		// The structure-update database is older than this executable expects
+		// (or has no matching script): the loop below would otherwise stamp the
+		// catalog with DB_VERSION 0 and the next open would treat it as
+		// pre-unicode.
+		throw CDataErrorException( _("This catalog has been created with a previous version of the program and it needs to be upgraded, but the file containing the upgrades list is missing.\n\nYou can try reinstalling the program to solve this problem."), CDataErrorException::ecFileSystem );
+	}
 	wxASSERT( finalVersion > currentVersion );
 
 	// now "scripts" contains all the scripts that must be executed to upgrade the current database
@@ -363,28 +378,35 @@ void CFirebirdDB::UpdateStatistics( UpdateStatisticsTables ust ) {
 	if( !inTransaction ) {
 		TransactionStart();
 	}
-	Statement st = StatementFactory( GetIBPPDB(), TransactionGetReference() );
-	st->Prepare( "EXECUTE PROCEDURE SP_SET_STATISTICS_TABLE( ? )" );
+	try {
+		Statement st = StatementFactory( GetIBPPDB(), TransactionGetReference() );
+		st->Prepare( "EXECUTE PROCEDURE SP_SET_STATISTICS_TABLE( ? )" );
 
-	if( ust == usAll || ust == usPhysical ) {
-		st->Set( 1, "VOLUMES" );
-		st->Execute();
-		st->Set( 1, "PATHS" );
-		st->Execute();
-		st->Set( 1, "FILES" );
-		st->Execute();
-		st->Set( 1, "FILES_AUDIO_METADATA" );
-		st->Execute();
-	}
-	if( ust == usAll || ust == usVirtual ) {
-		st->Set( 1, "VIRTUAL_PATHS" );
-		st->Execute();
-		st->Set( 1, "VIRTUAL_FILES" );
-		st->Execute();
-	}
+		if( ust == usAll || ust == usPhysical ) {
+			st->Set( 1, "VOLUMES" );
+			st->Execute();
+			st->Set( 1, "PATHS" );
+			st->Execute();
+			st->Set( 1, "FILES" );
+			st->Execute();
+			st->Set( 1, "FILES_AUDIO_METADATA" );
+			st->Execute();
+		}
+		if( ust == usAll || ust == usVirtual ) {
+			st->Set( 1, "VIRTUAL_PATHS" );
+			st->Execute();
+			st->Set( 1, "VIRTUAL_FILES" );
+			st->Execute();
+		}
 
-	if( !inTransaction ) {
-		TransactionCommit();
+		if( !inTransaction ) {
+			TransactionCommit();
+		}
+	}
+	catch( ... ) {
+		if( !inTransaction )
+			TransactionRollback();
+		throw;
 	}
 }
 

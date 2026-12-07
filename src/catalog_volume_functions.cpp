@@ -38,6 +38,25 @@
 #include "data_interface/files_audio_metadata.h"
 
 
+namespace {
+// Rolls the catalog transaction back when the operation throws, so a failed
+// scan never leaves the connection inside a half-applied write transaction.
+// The rollback itself is null-safe (see CFirebirdDB::TransactionRollback).
+class CatalogTransactionGuard {
+public:
+	explicit CatalogTransactionGuard( CBaseDB* db ) : m_Db( db ), m_Committed( false ) {}
+	~CatalogTransactionGuard() {
+		if( !m_Committed ) {
+			try { m_Db->TransactionRollback(); } catch( ... ) {}
+		}
+	}
+	void Commit() { m_Db->TransactionCommit(); m_Committed = true; }
+private:
+	CBaseDB* m_Db;
+	bool m_Committed;
+};
+}
+
 // Records total and free space of the volume as a snapshot: the values are
 // taken while cataloging/updating because the drive may be offline or have a
 // different amount of free space when the catalog is browsed later.
@@ -63,12 +82,16 @@ CCatalogVolumeFunctions::~CCatalogVolumeFunctions(void)
 
 void CCatalogVolumeFunctions::CatalogVolume( wxString volumePath, wxString volumeName ) {
 
+	if( !wxDirExists( volumePath ) )
+		throw CDataErrorException( _("The volume path does not exists"), CDataErrorException::ecFileSystem );
+
 	// cataloging writes to the catalog: switch it to read-write if needed
 	CBaseDB* db = CBaseDB::GetDatabase();
 	db->EnsureWritable();
 
 	// starts a transaction
 	db->TransactionStart();
+	CatalogTransactionGuard transaction( db );
 
 	wxFileName dirName( volumePath, wxEmptyString );
 
@@ -109,7 +132,7 @@ void CCatalogVolumeFunctions::CatalogVolume( wxString volumePath, wxString volum
 	db->UpdateStatistics( CBaseDB::usPhysical );
 
 	// commits the transaction
-	db->TransactionCommit();
+	transaction.Commit();
 }
 
 
@@ -145,6 +168,12 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolder( CBaseDB* db, wxString p
 
 	// reads all file names
 	wxDir dir(path);
+	// An unreadable folder must not be treated as empty: the deletion pass
+	// below would remove all of its cataloged entries. Leave its stored
+	// content untouched instead (a missing folder is already detected by its
+	// parent's enumeration).
+	if( !dir.IsOpened() )
+		return;
 	bool cont = dir.GetFirst(&fileName, wxT(""), wxDIR_FILES );
 	while( cont ) {
 
@@ -345,12 +374,16 @@ void CCatalogVolumeFunctions::AddFolderToDB( wxString &path, wxString &fileName,
 
 void CCatalogVolumeFunctions::UpdateVolume( wxString volumePath, long volumeID ) {
 
+	if( !wxDirExists( volumePath ) )
+		throw CDataErrorException( _("The volume path does not exists"), CDataErrorException::ecFileSystem );
+
 	// updating a volume writes to the catalog: switch it to read-write if needed
 	CBaseDB* db = CBaseDB::GetDatabase();
 	db->EnsureWritable();
 
 	// starts a transaction
 	db->TransactionStart();
+	CatalogTransactionGuard transaction( db );
 
 	wxFileName dirName( volumePath, wxEmptyString );
 
@@ -402,7 +435,7 @@ void CCatalogVolumeFunctions::UpdateVolume( wxString volumePath, long volumeID )
 
 	// commits the transaction
 	if( doCommit )
-		db->TransactionCommit();
+		transaction.Commit();
 	else
 		db->TransactionRollback();
 

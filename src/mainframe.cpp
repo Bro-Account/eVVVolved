@@ -1353,7 +1353,11 @@ void CMainFrame::LoadVirtualTreeControl(void) {
     iml->Add( CUtils::GetFolderIconForPane(wxART_FOLDER_OPEN, iconSize, m_FolderIconColor) );
 	tctl->AssignImageList( iml );
 
+	// same guard as LoadTreeControl(): removing nodes fires one selection
+	// event per node, each rebuilding the list
+	m_IgnoreTreeCtrlEvents = true;
 	tctl->DeleteAllItems();
+	m_IgnoreTreeCtrlEvents = false;
 
 	// adds a root item that will not be visible
 	wxTreeItemId rootID = tctl->AddRoot( wxT("Root") );
@@ -2173,24 +2177,32 @@ void CMainFrame::OnAddVirtualFolderClick( wxCommandEvent& WXUNUSED(event) )
 		wxListCtrl *lctl = GetListControl();
 
 		// loops over all the selected items
+		int nSelected = 0;
 		long item = -1;
 		for( ;; ) {
 			item = lctl->GetNextItem( item, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED );
 			if( item == -1 ) break;
 			MyListItemData *itemData = (MyListItemData *) lctl->GetItemData( item );
+			if( itemData == NULL ) continue;
+			nSelected++;
 			if( itemData->IsFolder() )
 				CVirtualPaths::AppendPhysicalPath( itemData->GetPathFileID(), virtualFolderId );
 			else 
 				CVirtualPaths::AddPhysicalFile( itemData->GetPhysicalFileID(), virtualFolderId );
 		}
+		// nothing selected: do not touch the catalog (UpdateStatistics below
+		// would switch a read-only catalog to read-write for nothing)
+		if( nSelected == 0 ) return;
 	}
 	else {
 		bool isVolumeItem = false;	// true if the user has selected a volume (not a folder)
 		wxTreeCtrl *tctl = GetTreePhysicalControl();
 		wxTreeItemId item = tctl->GetSelection();
+		if( !item.IsOk() ) return;
 		if( tctl->GetItemParent(item) == tctl->GetRootItem() ) isVolumeItem = true;
 
 		MyTreeItemData *itemData = (MyTreeItemData *) tctl->GetItemData(item);
+		if( itemData == NULL ) return;
 		long physicalFolderId = itemData->GetPathID();
 
 		if( isVolumeItem ) {
@@ -2222,7 +2234,7 @@ void CMainFrame::OnAddVirtualFolderUpdate( wxUpdateUIEvent& event )
 	bool isEnabled = false;
 	if( m_CurrentView == cvPhysical ) {
 		wxTreeCtrl* tctl = GetTreePhysicalControl();
-		isEnabled = (tctl->GetCount() > 0);
+		isEnabled = (tctl->GetCount() > 0) && tctl->GetSelection().IsOk();
 	}
 	if( m_CurrentView == cvSearch ) {
 		isEnabled = m_ListViewHasFocus;
@@ -2394,7 +2406,14 @@ void CMainFrame::OpenDatabase( wxString fileName, int expectedVersion ) {
 	catch( CDataErrorException e ) {
 		switch( e.GetErrorCause()  ) {
 			case CDataErrorException::ecDatabaseNotFound:
-				CUtils::MsgErr( _("Catalog not found:\n\n") + fileName );
+				// Where a locked file cannot be detected up front (no exclusive
+				// sharing, e.g. Linux), the engine reports the lock as a generic
+				// I/O error. An existing file that cannot be attached is more
+				// likely in use than missing.
+				if( !DBConnectionData.connectToServer && wxFileName::FileExists( fileName ) )
+					CUtils::MsgErr( _("The catalog could not be opened:\n\n") + fileName + _("\n\nIt may be in use by another program, for example another copy of VVV. Close that program and try again.") );
+				else
+					CUtils::MsgErr( _("Catalog not found:\n\n") + fileName );
 				errorOpeningDB = true;
 				break;
 			case CDataErrorException::ecWrongUsernameOrPassword:
@@ -2442,6 +2461,27 @@ void CMainFrame::OpenDatabase( wxString fileName, int expectedVersion ) {
 		}
 	}
 
+	// Closes a catalog that cannot be opened or upgraded any further and
+	// rebuilds the UI: the window must never show the previous catalog while
+	// another one (or none) is attached behind it.
+	auto abandonCatalog = [this]() {
+		CBaseDB* db = CBaseDB::GetDatabase();
+		if( db != NULL ) {
+			try {
+				// an upgrade may have switched it to read-write: store it
+				// read-only again before letting it go
+				if( !db->IsReadOnly() )
+					db->SetReadOnly( true );
+			}
+			catch( ... ) {}
+			try { db->Disconnect(); } catch( ... ) {}
+			CBaseDB::DeleteFirebirdDatabase();
+		}
+		LoadTreeControl();
+		LoadVirtualTreeControl();
+		DeleteAllListControlItems();
+	};
+
 	int dbVersion = CBaseDB::GetDatabase()->GetDatabaseVersion();
 
 	if( dbVersion < expectedVersion ) {
@@ -2452,11 +2492,13 @@ void CMainFrame::OpenDatabase( wxString fileName, int expectedVersion ) {
 		// failing with an obscure engine error in UpgradeDatabase().
 		if( DBConnectionData.connectToServer && !DBConnectionData.IsLocalhost() ) {
 			CUtils::MsgErr( _("This catalog has been created with a previous version of the program and it needs to be upgraded, but the file containing the upgrades list is missing.\n\nYou can try reinstalling the program to solve this problem.") );
+			abandonCatalog();
 			return;
 		}
 
 		if( !wxFileExists(CUtils::GetStructUpdateDbName() ) ) {
 			CUtils::MsgErr( _("This catalog has been created with a previous version of the program and it needs to be upgraded, but the file containing the upgrades list is missing.\n\nYou can try reinstalling the program to solve this problem.") );
+			abandonCatalog();
 			return;
 		}
 
@@ -2475,10 +2517,14 @@ void CMainFrame::OpenDatabase( wxString fileName, int expectedVersion ) {
 		wxString msg = _("This catalog has been created with an older version of VVV so you need to convert it to a newer format.\n\n");
 		msg += _("The conversion will create a new catalog with the same data as the older one, then you will use this new catalog with VVV. You will not use the older catalog any more.\n\n");
 		msg += _("Do you want to convert the catalog creating a new one?");
-		if( !CUtils::MsgAskNo(msg) ) return;
+		if( !CUtils::MsgAskNo(msg) ) {
+			abandonCatalog();
+			return;
+		}
 
 		if( DBConnectionData.connectToServer && !DBConnectionData.IsLocalhost() ) {
 			CUtils::MsgErr( _("Unable to create a new catalog.\n\nYou are connecting to a database server on another computer. You must execute this program on the server to be able to create a new catalog.") );
+			abandonCatalog();
 			return;
 		}
 
@@ -2488,11 +2534,15 @@ void CMainFrame::OpenDatabase( wxString fileName, int expectedVersion ) {
 		wxString backupName = wxFileName( CUtils::GetDataFilesPath(), _T("VVV.fbk") ).GetFullPath();
 		if( !wxFileExists(backupName) ) {
 			CUtils::MsgErr( _("Unable to find the database backup to restore.\n\nYou can try reinstalling the program to solve this problem.") );
+			abandonCatalog();
 			return;
 		}
 
 		wxString newDatabaseFile = RestoreDatabase( caption, backupName );
-		if( newDatabaseFile.empty() ) return;
+		if( newDatabaseFile.empty() ) {
+			abandonCatalog();
+			return;
+		}
 
 		// now we have an empty unicode database: copy data into it
 		CBaseDB::GetDatabase()->Disconnect();
@@ -2500,6 +2550,11 @@ void CMainFrame::OpenDatabase( wxString fileName, int expectedVersion ) {
 
 		CUtils::ConvertDbToUnicode( fileName, newDatabaseFile );
 
+		// the old catalog is still on disk, the converted one is new: show an
+		// empty window instead of the previous catalog's tree
+		LoadTreeControl();
+		LoadVirtualTreeControl();
+		DeleteAllListControlItems();
 		return;
 	}
 
@@ -2845,9 +2900,9 @@ void CMainFrame::OnEditObjectDescriptionClick( wxCommandEvent& WXUNUSED(event) )
 		if( newDescr == orgDescr) return;
 
 		if( itemData->IsVolume() ) {
-			CVolumes vol;
-			vol.VolumeID = itemData->GetVolumeID();
-			vol.VolumeName = itemData->GetDesc();
+			// load the row first: DbUpdate() writes every column, so a partially
+			// filled object would erase the path, the dates and the space info
+			CVolumes vol( itemData->GetVolumeID() );
 			vol.VolumeDescription = newDescr;
 			vol.DbUpdate();
 
@@ -3080,6 +3135,10 @@ void CMainFrame::ShowSearchView(void) {
 		}
 	}
 	m_SearchRadioBox->Enable( ssSelectedPhysicalFolder, isFolderSelected );
+	// a disabled radio entry must not stay selected: the search handler would
+	// dereference the missing tree selection
+	if( !isFolderSelected && m_SearchRadioBox->GetSelection() == ssSelectedPhysicalFolder )
+		m_SearchRadioBox->SetSelection( ssAllPhysicalVolumes );
 	// virtual...
 	tctl = GetTreeVirtualControl();
 	isFolderSelected = false;	// true if the selected item is a volume
@@ -3090,6 +3149,8 @@ void CMainFrame::ShowSearchView(void) {
 		}
 	}
 	m_SearchRadioBox->Enable( ssSelectedVirtualFolder, isFolderSelected );
+	if( !isFolderSelected && m_SearchRadioBox->GetSelection() == ssSelectedVirtualFolder )
+		m_SearchRadioBox->SetSelection( ssAllPhysicalVolumes );
 
 }
 
@@ -3224,6 +3285,14 @@ void CMainFrame::OnButtonSearchClick( wxCommandEvent& WXUNUSED(event) ) {
 	if( !wh.empty() && !whDescription.IsEmpty() ) wh += wxT(" AND ");
 	wh += whDescription;
 
+	// A search text made only of spaces (or quotes) decodes to no condition at
+	// all; wrapping it would build "WHERE ()", an SQL error that would end the
+	// application through the unhandled-exception path.
+	if( wh.empty() ) {
+		CUtils::MsgErr( _("Please enter some search data") );
+		return;
+	}
+
 	SearchScope scope = (SearchScope) m_SearchRadioBox->GetSelection();
 	wxBusyCursor wait;
 	CRightPaneList* lctl = GetListControl();
@@ -3266,10 +3335,12 @@ void CMainFrame::OnButtonSearchClick( wxCommandEvent& WXUNUSED(event) ) {
 		}
 		case ssSelectedPhysicalFolder: {
 			wxTreeCtrl *tctl = GetTreePhysicalControl();
-			wxASSERT( tctl->GetCount() > 0 );
 			wxTreeItemId item = tctl->GetSelection();
-			wxASSERT( item.IsOk() );
-		    MyTreeItemData *itemData = (MyTreeItemData *) tctl->GetItemData(item);
+			MyTreeItemData *itemData = item.IsOk() ? (MyTreeItemData *) tctl->GetItemData(item) : NULL;
+			if( itemData == NULL ) {
+				CUtils::MsgErr( _("Unable to find the folder:") );
+				break;
+			}
 
 			if( tctl->GetItemParent(item) == tctl->GetRootItem() ) {
 				// the user selected a volume
@@ -3298,10 +3369,12 @@ void CMainFrame::OnButtonSearchClick( wxCommandEvent& WXUNUSED(event) ) {
 		}
 		case ssSelectedVirtualFolder: {
 			wxTreeCtrl *tctl = GetTreeVirtualControl();
-			wxASSERT( tctl->GetCount() > 0 );
 			wxTreeItemId item = tctl->GetSelection();
-			wxASSERT( item.IsOk() );
-		    MyTreeItemData *itemData = (MyTreeItemData *) tctl->GetItemData(item);
+			MyTreeItemData *itemData = item.IsOk() ? (MyTreeItemData *) tctl->GetItemData(item) : NULL;
+			if( itemData == NULL ) {
+				CUtils::MsgErr( _("Unable to find the folder:") );
+				break;
+			}
 			CBaseDB::GetDatabase()->TransactionStart( true );
 			SearchVirtualFolder( itemData->GetPathID(), wh );
 			CBaseDB::GetDatabase()->TransactionCommit();
@@ -3782,9 +3855,11 @@ void CMainFrame::DeleteSelectedVirtualFolder() {
 	vp.DbDelete();
 
 	// deletes from the tree control
+	m_IgnoreTreeCtrlEvents = true;
 	tctl->DeleteChildren(item);
-	GetListControl()->DeleteAllItems();
 	tctl->Delete(item);
+	m_IgnoreTreeCtrlEvents = false;
+	DeleteAllListControlItems();
 
 	CBaseDB::GetDatabase()->UpdateStatistics( CBaseDB::usVirtual );
 }
@@ -3815,8 +3890,10 @@ void CMainFrame::DeleteSelectedVolume() {
 	CBaseDB::GetDatabase()->UpdateStatistics( CBaseDB::usAll );
 
 	// removes the item from the tree control
-	GetListControl()->DeleteAllItems();
+	DeleteAllListControlItems();
+	m_IgnoreTreeCtrlEvents = true;
 	tctl->Delete(item);
+	m_IgnoreTreeCtrlEvents = false;
 }
 
 
@@ -4016,17 +4093,23 @@ bool CMainFrame::AreOnlyVirtualFilesSelected() {
 	if( m_CurrentView != cvVirtual ) return false;
 
 	bool retVal = true;
+	int nSelected = 0;
 	long item = -1;
 	wxListCtrl* lctl = GetListControl();
 	for( ;; ) {
 		item = lctl->GetNextItem( item, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED );
 		if( item == -1 ) break;
+		nSelected++;
 		MyListItemData *itemData = (MyListItemData *) lctl->GetItemData( item );
-		retVal = !itemData->IsFolder();
-		if( !retVal ) break;
+		// every selected row must be a file, not a folder
+		if( itemData == NULL || itemData->IsFolder() ) {
+			retVal = false;
+			break;
+		}
 	}
 
-	return retVal;
+	// an empty selection is not "only virtual files"
+	return retVal && nSelected > 0;
 }
 
 
@@ -4578,6 +4661,14 @@ void CMainFrame::OnFileCompactClick( wxCommandEvent& WXUNUSED(event) )
 		}
 	}
 	catch( wxString& msg ) {
+		// the catalog may already be closed (a rename failed after it was
+		// disconnected): reopen it like the IBPP handler below, otherwise the
+		// window keeps items that have no database behind them
+		if( dbClosed ) {
+			if( originalRenamed )
+				wxRenameFile( bakFile, catalogName, false );
+			OpenDatabase( catalogName, CUtils::GetExpectedDatabaseVersion() );
+		}
 		CUtils::MsgErr( msg );
 	}
 	catch( IBPP::Exception& e ) {
@@ -4847,16 +4938,17 @@ void CMainFrame::OnUpdateVolumeClick( wxCommandEvent& WXUNUSED(event) )
 	wxTreeCtrl *tctl = GetTreePhysicalControl();
 	wxTreeItemId item = tctl->GetSelection();
 	MyTreeItemData *itemData = (MyTreeItemData *) tctl->GetItemData(item);
-	if( !itemData->IsVolume() ) return;
+	if( itemData == NULL || !itemData->IsVolume() ) return;
 	wxString volumeName = itemData->GetDesc();
 	long volumeID = itemData->GetVolumeID();
 
 	CDialogUpdateVolume dialog( this );
 	dialog.SetCatalogAudioMetadata( m_CatalogAudioMetadata );
 	dialog.SetVolumeData( volumeName, volumeID, itemData->GetPhysicalPath() );
-    if( dialog.ShowModal() == wxID_OK )
+    if( dialog.ShowModal() == wxID_OK ) {
 		LoadTreeControl();
 		DeleteAllListControlItems();
+	}
 }
 
 
@@ -5084,7 +5176,8 @@ void CMainFrame::OnViewShowInPhysicalViewClick( wxCommandEvent& event )
 	wxASSERT( nSelectedObjects == 1 );
 	long item = -1;
 	item = lctl->GetNextItem( item, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED );
-	MyListItemData *itemData = (MyListItemData *) lctl->GetItemData( item );
+	MyListItemData *itemData = item != -1 ? (MyListItemData *) lctl->GetItemData( item ) : NULL;
+	if( itemData == NULL ) return;
 	wxString physPath = itemData->GetFullPhysicalPath();
 	wxChar sep = wxFileName::GetPathSeparator();
 	if( itemData->IsFolder() ) {
@@ -5130,23 +5223,30 @@ void CMainFrame::OnViewShowInPhysicalViewClick( wxCommandEvent& event )
 			physPath = physPath.Mid( i + 1 );
 		}
 
-		// select that folder
-		wxTreeItemIdValue cookie;
-		wxTreeItemId childID = tctl->GetFirstChild( fatherID, cookie );
-		while( childID.IsOk() ) {
-			MyTreeItemData *itemData = (MyTreeItemData *) tctl->GetItemData( childID );
-			wxString treeFolderName = itemData->GetDesc();
-			if( treeFolderName == folderName ) {
-				// found! select this item
-				tctl->SelectItem( childID );
-				fatherID = childID;
-				break;
+		// select that folder; deeper levels are loaded lazily, so expand the
+		// father once and retry when the child is not there yet
+		bool found = false;
+		for( int attempt = 0; attempt < 2 && !found; attempt++ ) {
+			wxTreeItemIdValue cookie;
+			wxTreeItemId childID = tctl->GetFirstChild( fatherID, cookie );
+			while( childID.IsOk() ) {
+				MyTreeItemData *childData = (MyTreeItemData *) tctl->GetItemData( childID );
+				// compare the stored name, not the label: a volume label
+				// carries " - description" and would never match the path
+				if( childData != NULL && childData->GetDesc() == folderName ) {
+					// found! select this item
+					tctl->SelectItem( childID );
+					fatherID = childID;
+					found = true;
+					break;
+				}
+				childID = tctl->GetNextChild( fatherID, cookie );
 			}
-
-			childID = tctl->GetNextChild( fatherID, cookie );
-			if( !childID.IsOk() )
-				return;		// we did not find the folder
+			if( !found && attempt == 0 )
+				tctl->Expand( fatherID );	// loads the next level lazily
 		}
+		if( !found )
+			return;		// we did not find the folder
 	} while( i != wxNOT_FOUND );
 }
 

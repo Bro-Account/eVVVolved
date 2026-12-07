@@ -31,7 +31,10 @@ CFilesAudioMetadata::CFilesAudioMetadata(void)
 bool CFilesAudioMetadata::DBReadMetadata() {
 	wxString sql = wxT("SELECT * FROM FILES_AUDIO_METADATA WHERE FILE_ID = ") + CUtils::long2string(FileID);
 	DBStartMultiRowQuery( sql, true );
-	return !this->IsEOF();
+	bool retVal = !this->IsEOF();
+	// end the implicit transaction started by the query
+	DBFinishQuery();
+	return retVal;
 }
 
 

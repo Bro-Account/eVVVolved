@@ -162,6 +162,7 @@ void CDialogUpdateVolume::Init()
 ////@end CDialogUpdateVolume member initialisation
 	m_CatalogAudioMetadata = true;
 	m_Scanning = false;
+	m_VolumeID = -1;
 }
 
 
@@ -275,9 +276,25 @@ void CDialogUpdateVolume::OnButtonUpdateClick( wxCommandEvent& WXUNUSED(event) )
 
 	EnableDisableControls( false );
 
+	// A missing or mistyped path would make the scan see an empty folder and
+	// delete every cataloged entry of the volume: refuse it up front, like the
+	// command-line path does.
+	if( !wxDirExists( path ) ) {
+		CUtils::MsgErr( _("The volume path does not exists") );
+		return;
+	}
+
 	// creates an object that will be used to catalog data
 	CCatalogVolumeFunctions cvf( m_CurrentFolder, m_CatalogAudioMetadata );
-	cvf.UpdateVolume( path, m_VolumeID );
+	try {
+		cvf.UpdateVolume( path, m_VolumeID );
+	}
+	catch( ... ) {
+		// UpdateVolume rolls its transaction back; re-enable this dialog so it
+		// can be closed and the error reported normally.
+		EnableDisableControls( true );
+		throw;
+	}
 
 	EnableDisableControls( true );
 
