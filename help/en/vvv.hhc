@@ -65,6 +65,10 @@
 			<param name="Name" value="Update volume">
 			<param name="Local" value="update_volume.htm">
 			</OBJECT>
+		<LI> <OBJECT type="text/sitemap">
+			<param name="Name" value="File information">
+			<param name="Local" value="file_information.htm">
+			</OBJECT>
 	</UL>
 </UL>
 </BODY></HTML>

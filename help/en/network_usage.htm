@@ -13,10 +13,10 @@
 <H2>Network usage</H2>
 VVV normally uses the embedded Firebird engine: nothing to install, and catalogs are files on this computer. A catalog can be shared by several computers when a full Firebird server runs on one machine. VVV is always a client - it does not start or act as a server.<P>
 
-VVV 2.0 bundles a Firebird 5 client and creates catalogs in the Firebird 5 ODS 13 format. The server must be able to read that format (Firebird 3 or newer, Firebird 5 recommended); an old Firebird 2.x server cannot open a 2.0 catalog. Catalogs from VVV 1.5 can be converted on a local file with VVV's converter - the in-app conversion is only available for local catalogs, not for server catalogs.<P>
+VVV 2.0 bundles a Firebird 5 client and creates catalogs in the Firebird 5 ODS 13 format. The server must run Firebird 5: Firebird 3 and 4 cannot read ODS 13.1 catalogs, and an old Firebird 2.x server cannot open a 2.0 catalog either. Catalogs from VVV 1.5 can be converted on a local file with VVV's converter - the in-app conversion is only available for local catalogs, not for server catalogs.<P>
 
 <h3>Setting up the server</h3>
-Install a Firebird server on the computer that will store the catalogs (Windows or Linux, from the <A HREF="https://www.firebirdsql.org/">Firebird project</A>). The VVV build tools include a full Firebird 5 server kit, but the VVV application itself only ships the client and tools: you must install a server separately.<P>
+Install a Firebird server on the computer that will store the catalogs (Windows or Linux, from the <A HREF="https://www.firebirdsql.org/">Firebird project</A>). VVV never starts a server itself: you must install and run one separately.<P>
 
 A Firebird 5 security database may have no users at all. If nobody can log in, create SYSDBA locally on the server machine with the bundled isql while the server is stopped:<P>
 <PRE>create user SYSDBA password 'ChooseAStrongPassword';</PRE>

@@ -19,7 +19,7 @@ below).
 
 **All platforms:**
 
-- Modernized toolchain: wxWidgets 3.2, TagLib 2.3, and the embedded
+- Modernized toolchain: wxWidgets 3.2 (3.3 on macOS), TagLib 2.3, and the embedded
   database engine moved from Firebird 2.1 to **Firebird 5**.
 - Old catalogs use the Firebird 2 on-disk format and are detected early, and
   the app can convert them itself (see below); command-line mode reports the
@@ -34,9 +34,9 @@ below).
 - Catalogs record the total and free space of each volume as a snapshot taken
   when the volume is cataloged or updated (shown in the volume's properties
   with that date). The catalog structure version is now 25, so catalogs from
-  1.5 and from earlier 2.0 builds are upgraded automatically on first open; a
-  volume cataloged before this change shows no space figures until it is
-  updated.
+  earlier 2.0 builds (and 1.5 catalogs after their one-time conversion) are
+  upgraded automatically on first open; a volume cataloged before this change
+  shows no space figures until it is updated.
 - Local catalogs are stored **read-only**: opening, browsing or searching a
   catalog no longer writes to the file (byte-identical, same timestamp), so
   file-sync tools and incremental backups do not re-transfer a multi-GB
@@ -64,7 +64,7 @@ below).
   staged by `scripts/fetch-linux-deps.sh`.
 
 **macOS (inherited from the Apple Silicon fork):**
-native arm64 build (wxWidgets 3.3, TagLib 2, Firebird 5 from Homebrew),
+native arm64 build (wxWidgets 3.3, TagLib 2, Firebird 5 fetched by `scripts/fetch-firebird.sh`),
 self-contained `VVV.app`, old-catalog conversion inside the app.
 
 ## Converting catalogs from VVV 1.5 and older
@@ -79,7 +79,7 @@ leaves the file untouched.
   while keeping the original unchanged next to it as `<name>-vvv15.vvv` (a
   number is appended if that name is taken), so it stays usable with VVV 1.5.
   The row counts of every table are verified before the switch; plan free
-  space for roughly the old catalog size. The old engine needed to read the
+  space for roughly twice the old catalog size. The old engine needed to read the
   ODS 11 format (a trimmed Firebird 2.5: `gbak` and `isql`) is bundled in a
   `firebird-2.5` subfolder next to the program — no installation and no
   network access. Without that subfolder the app explains what is missing.
@@ -130,16 +130,17 @@ Windows builds are 64-bit only since VVV 2.0.
 
 ## Installing on Linux
 
-Releases provide a Debian package for arm64 and x64 (Debian 13, Ubuntu 24.04
-and newer; the build baseline is glibc 2.38):
+Releases provide a Debian package for arm64 and amd64/x64 (Debian 13,
+Ubuntu 24.04 and newer; the build baseline is glibc 2.39):
 
 ```bash
 sudo apt install ./evvvolved_2.0.0.0_arm64.deb
 ```
 
 The package installs to `/opt/evvvolved`, adds an **eVVVolved** entry to the
-application menu and registers the icons. wxGTK 3.2 is the only system
-dependency (pulled in automatically); the Firebird 5 runtime, the Firebird 2.5
+application menu and registers the icons. wxGTK 3.2 is the only non-base
+system dependency (pulled in automatically; libc, libstdc++ and zlib are
+declared too); the Firebird 5 runtime, the Firebird 2.5
 conversion helper and TagLib are inside the package. Remove it again with
 `sudo apt remove evvvolved` — catalogs and settings stay in your home folder.
 
@@ -260,8 +261,8 @@ reused for new records but no pages are ever returned to the file system.
 Deleting drives does not shrink the file. The proven way to rebuild it at the
 optimal size is a backup/restore cycle — the old-catalog conversion works this
 way (the large size reductions in testing came from that rebuild), and the
-**Compact** command in the File menu performs the same cycle on a current
-catalog.
+**Compact Database** command in the File menu performs the same cycle on a
+current catalog.
 
 ## Opening a catalog does not modify it
 
@@ -281,7 +282,9 @@ Editing works as before: the first change switches the flag for the session
 marked read-only again when you close it or exit the app. If the app is killed
 while editing, the next start repairs the flag. Catalogs created by 2.0 and by
 the converter are flagged from the start; older ones take one write on their
-first open in a 2.0 build.
+first open in a 2.0 build. Converter output is still at schema 23, so its first
+open in the desktop app also applies the two pending schema upgrades (one
+small write) before re-flagging it.
 
 While a catalog is open, the embedded engine holds it exclusively: starting a
 second VVV on the same catalog, or opening it while another program holds it,

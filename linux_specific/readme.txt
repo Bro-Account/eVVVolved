@@ -23,7 +23,7 @@ Each folder of this virtual file system can contain files from many disks
 so you can arrange your data in a simple and logical way.
 
 visit us at
-http://vvvapp.sourceforge.net/
+https://github.com/Bro-Account/eVVVolved
 
 
 Installation:
@@ -46,4 +46,5 @@ How to start VVV from a menu entry:
 It is possible to start VVV from a menu entry or from a launcher: just set the entry
 to start the "vvv-start.sh" file.
 
-Fulvio Senore (fsenore@ica-net.it)
+Original author: Fulvio Senore - continuation: the eVVVolved project
+(https://github.com/Bro-Account/eVVVolved)
