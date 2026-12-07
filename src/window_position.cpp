@@ -99,7 +99,10 @@ bool CWindowPosition::CheckCoordinates( int x, int y, int w, int h ) {
 	// Check against every display, not only the primary one: a window on a
 	// monitor left of or above the primary has negative coordinates.
 	wxRect rect( x, y, w, h );
-	for( unsigned int i = 0; i < wxDisplay::GetCount(); i++ ) {
+	const unsigned int nDisplays = wxDisplay::GetCount();
+	if( nDisplays == 0 )
+		return true;	// no display information: do not reject the position
+	for( unsigned int i = 0; i < nDisplays; i++ ) {
 		wxRect visible = rect.Intersect( wxDisplay( i ).GetClientArea() );
 		if( visible.width >= 100 && visible.height >= 50 )
 			return true;
