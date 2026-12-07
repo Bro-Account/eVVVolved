@@ -7,6 +7,9 @@ if(APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
 endif()
 project (VVV)
 
+# defines BUILD_TESTING and enable_testing() for the helper tests (src/CMakeLists.txt)
+include( CTest )
+
 set( CMAKE_CXX_STANDARD 17 )
 set( CMAKE_CXX_STANDARD_REQUIRED ON )
 
@@ -36,8 +39,8 @@ set( CPACK_PACKAGE_VERSION "2.0.0.0" )
 set( CPACK_STRIP_FILES TRUE )
 
 # Debian package (Linux). The bundled Firebird 5 runtime, the Firebird 2.5
-# conversion helper and TagLib travel with the program; wxGTK is the one
-# system dependency (it brings GTK 3 with it). The version floors follow from
+# conversion helper and TagLib travel with the program; wxGTK is the only
+# non-base system dependency (it brings GTK 3 with it). The version floors follow from
 # the Ubuntu 24.04 build baseline: glibc 2.39, GCC 14, and `_GNU_SOURCE`
 # redirecting strtol to the C23 entry points. Builds are installed under
 # /opt/evvvolved; the desktop entry and icons live in /usr/share (see the
@@ -62,7 +65,7 @@ if( UNIX AND NOT APPLE )
   set( CPACK_DEBIAN_PACKAGE_HOMEPAGE "${CPACK_PACKAGE_HOMEPAGE_URL}" )
   set( CPACK_DEBIAN_FILE_NAME DEB-DEFAULT )
   set( CPACK_DEBIAN_PACKAGE_DEPENDS
-       "libc6 (>= 2.38), libstdc++6 (>= 13), zlib1g, libwxgtk3.2-1 (>= 3.2.0)" )
+       "libc6 (>= 2.39), libstdc++6 (>= 13), zlib1g, libwxgtk3.2-1 (>= 3.2.0)" )
 endif()
 
 include( CPack )

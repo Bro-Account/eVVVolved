@@ -121,6 +121,9 @@ jobs:
             /tmp/new.fdb -i /tmp/q2.sql -o /tmp/q2.out
           grep -q 7 /tmp/q2.out
 
+      - name: Run helper tests
+        run: ctest --test-dir build --output-on-failure
+
       - name: Pack artifact
         run: tar -czf "vvv-linux-${{ matrix.arch }}.tar.gz" -C build/install .
 

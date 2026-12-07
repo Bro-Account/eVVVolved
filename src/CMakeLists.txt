@@ -152,6 +152,19 @@ else(WIN32)
   target_link_libraries( vvv ${TAGLIB_LIB} )
 endif(WIN32)
 target_link_libraries(vvv data_interface ibpp ${wxWidgets_LIBRARIES})
+
+# Lean unit tests for the pure helpers (see tests/test_helpers.cpp).
+# BUILD_TESTING comes from include(CTest) in the top-level CMakeLists.
+if( BUILD_TESTING )
+  add_executable( vvv_tests
+      ${PROJECT_SOURCE_DIR}/tests/test_helpers.cpp
+      utils.cpp
+      window_position.cpp )
+  target_link_libraries( vvv_tests ${wxWidgets_LIBRARIES} )
+  # the test source lives in tests/, the headers it checks in src/
+  target_include_directories( vvv_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
+  add_test( NAME vvv_helpers COMMAND vvv_tests )
+endif()
 if( APPLE )
   # Firebird 5 runtime extracted from the official pkg by scripts/fetch-firebird.sh (x86_64: deps/fb5-x86_64)
   set( FIREBIRD_ROOT ${PROJECT_SOURCE_DIR}/deps/fb5/Resources CACHE PATH "Firebird 5 Resources folder" )

@@ -33,6 +33,11 @@ jobs:
           $env:MSBUILDDISABLENODEREUSE = 1
           powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 
+      - name: Run helper tests
+        run: ctest --test-dir build-x64 -C Release --output-on-failure
+        env:
+          PATH: ${{ github.workspace }}\deps\wxWidgets-3.2.8-x64\lib\vc14x_x64_dll;${{ env.PATH }}
+
       - name: Upload run-x64
         uses: actions/upload-artifact@v7
         with:
