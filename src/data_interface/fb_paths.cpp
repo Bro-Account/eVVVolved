@@ -188,10 +188,11 @@ void CPaths::FB_UpdateDescription( long PathID, const wxString& descr ) {
 
 }
 
-wxLongLong CPaths::FB_GetFullSize( long PathID )
+wxLongLong CPaths::FB_GetFullSize( long PathID, long* nFiles, long* nFolders )
 {
 	bool inTransaction;
-    int64_t size;
+    int64_t size, nObjects, nFoldersFound;
+    size = nObjects = nFoldersFound = 0;
 
     CFirebirdDB* db = (CFirebirdDB*) CBaseDB::GetDatabase();
 	inTransaction = db->TransactionIsOpened();
@@ -200,15 +201,33 @@ wxLongLong CPaths::FB_GetFullSize( long PathID )
 	}
 	Statement st = StatementFactory( db->GetIBPPDB(), db->TransactionGetReference() );
 
-	st->Prepare( "EXECUTE PROCEDURE SP_GET_PHYS_FOLDER_SIZE_RECURSE( ? )" );
+	// One recursive query computes the size and the number of files and
+	// folders of the subtree. FILES has no index on PATH_ID, so separate
+	// queries would scan the whole table once each.
+	st->Prepare(
+		"WITH RECURSIVE TREE (PATH_ID) AS ("
+		"  SELECT PATH_ID FROM PATHS WHERE PATH_ID = ?"
+		"  UNION ALL"
+		"  SELECT P.PATH_ID FROM PATHS P JOIN TREE T ON P.FATHER_ID = T.PATH_ID"
+		")"
+		"SELECT CAST(COALESCE(SUM(F.FILE_SIZE), 0) AS BIGINT), COUNT(*), COUNT(F.PATH_FILE_ID) "
+		"FROM TREE T JOIN FILES F ON F.PATH_ID = T.PATH_ID" );
 	st->Set( 1, (int32_t) PathID );
 	st->Execute();
 
-	st->Get( 1, size );
+	if( st->Fetch() ) {
+		st->Get( 1, size );
+		st->Get( 2, nObjects );
+		st->Get( 3, nFoldersFound );
+	}
 
 	if( !inTransaction ) {
 		db->TransactionCommit();
 	}
+
+	// folders are stored in FILES as rows with PATH_FILE_ID set
+	if( nFiles != NULL ) *nFiles = (long) ( nObjects - nFoldersFound );
+	if( nFolders != NULL ) *nFolders = (long) nFoldersFound;
 
     return (wxLongLong) size;
 }

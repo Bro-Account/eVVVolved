@@ -74,12 +74,12 @@ void CPaths::UpdateDescription( long PathID, const wxString& descr ) {
 	}
 }
 
-wxLongLong CPaths::GetFullSize( long PathID ) {
+wxLongLong CPaths::GetFullSize( long PathID, long* nFiles, long* nFolders ) {
 	wxLongLong retVal = 0;
 
 	switch( DatabaseType ) {
 		case dbtFirebird:
-			retVal = FB_GetFullSize( PathID );
+			retVal = FB_GetFullSize( PathID, nFiles, nFolders );
 			break;
 	}
 

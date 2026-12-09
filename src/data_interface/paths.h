@@ -55,8 +55,9 @@ public:
 	// updates the decription
 	static void UpdateDescription( long PathID, const wxString& descr );
 
-    // compute the size of a path and its subfolders
-    static wxLongLong GetFullSize( long PathID );
+    // compute the size of a path and its subfolders; if nFiles or nFolders
+    // are not NULL they receive the number of files and folders in the subtree
+    static wxLongLong GetFullSize( long PathID, long* nFiles = NULL, long* nFolders = NULL );
 
     // compute the sizes of all direct subfolders of FatherID in one query
     // (key: path id of the subfolder)
@@ -73,7 +74,7 @@ protected:
 
 	static wxString FB_GetFullPath( long PathID );
 	static void FB_UpdateDescription( long PathID, const wxString& descr );
-    static wxLongLong FB_GetFullSize( long PathID );
+    static wxLongLong FB_GetFullSize( long PathID, long* nFiles, long* nFolders );
     static void FB_GetChildrenFullSizes( long FatherID, std::map<long, wxLongLong>& sizes );
 
 };

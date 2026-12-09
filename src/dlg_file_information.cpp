@@ -355,7 +355,11 @@ void CFileInformationDialog::ShowFolderData()
         // we are showing data for a folder in the list control
     	// each row is inserted at the top, so we add them in reverse order
 	    AddLCRow( _("Folder date"), m_ItemData->GetDateTime().FormatDate() + wxT(" ") + m_ItemData->GetDateTime().FormatTime() );
-        wxLongLong size = CPaths::GetFullSize( m_ItemData->GetPathFileID() );
+        long nFiles = 0, nFolders = 0;
+        wxLongLong size = CPaths::GetFullSize( m_ItemData->GetPathFileID(), &nFiles, &nFolders );
+        // rows are inserted at the top: insert them in reverse display order
+        AddLCRow( _("Folders"), CUtils::AddThousandsSeparators( CUtils::long2string(nFolders) ) );
+        AddLCRow( _("Files"), CUtils::AddThousandsSeparators( CUtils::long2string(nFiles) ) );
         AddLCRow( _("Folder size"), CUtils::HumanReadableFileSize(size) + wxT(" (") + CUtils::AddThousandsSeparators(size.ToString()) + wxT(" ") + _("bytes") + wxT(")") );
 	    AddLCRow( _("Folder name"), m_ItemData->GetName() );
 
@@ -382,7 +386,11 @@ void CFileInformationDialog::ShowFolderData()
             if( m_TreeItemData->GetCatalogDate().IsValid() ) {
                 AddLCRow( _("Cataloged"), m_TreeItemData->GetCatalogDate().FormatDate() + " " + m_TreeItemData->GetCatalogDate().FormatTime() );
             }
-            wxLongLong size = CPaths::GetFullSize( m_TreeItemData->GetPathID() );
+            long nFiles = 0, nFolders = 0;
+            wxLongLong size = CPaths::GetFullSize( m_TreeItemData->GetPathID(), &nFiles, &nFolders );
+            // rows are inserted at the top: insert them in reverse display order
+            AddLCRow( _("Folders"), CUtils::AddThousandsSeparators( CUtils::long2string(nFolders) ) );
+            AddLCRow( _("Files"), CUtils::AddThousandsSeparators( CUtils::long2string(nFiles) ) );
             AddLCRow( _("Volume size"), CUtils::HumanReadableFileSize(size) + wxT(" (") + CUtils::AddThousandsSeparators(size.ToString()) + wxT(" ") + _("bytes") + wxT(")") );
 	        AddLCRow( _("Volume name"), m_TreeItemData->GetDesc() );
 
@@ -411,7 +419,11 @@ void CFileInformationDialog::ShowFolderData()
             file.DBFinishQuery();
 
 	        AddLCRow( _("Folder date"), file.DateTime.FormatDate() + wxT(" ") + file.DateTime.FormatTime() );
-            wxLongLong size = CPaths::GetFullSize( file.PathFileID );
+            long nFiles = 0, nFolders = 0;
+            wxLongLong size = CPaths::GetFullSize( file.PathFileID, &nFiles, &nFolders );
+            // rows are inserted at the top: insert them in reverse display order
+            AddLCRow( _("Folders"), CUtils::AddThousandsSeparators( CUtils::long2string(nFolders) ) );
+            AddLCRow( _("Files"), CUtils::AddThousandsSeparators( CUtils::long2string(nFiles) ) );
             AddLCRow( _("Folder size"), CUtils::HumanReadableFileSize(size) + wxT(" (") + CUtils::AddThousandsSeparators(size.ToString()) + wxT(" ") + _("bytes") + wxT(")") );
 	        AddLCRow( _("Folder name"), file.FileName );
 
