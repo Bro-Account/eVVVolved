@@ -197,7 +197,12 @@ typedef char TEXT;				// To be expunged over time
 //typedef unsigned char UTEXT;	Unsigned text - not used
 typedef unsigned char BYTE;		// Unsigned byte - common
 //typedef char SBYTE;			Signed byte - not used
-typedef long ISC_STATUS;
+// Firebird 3 and later use pointer-sized status entries (intptr_t) in the
+// status vector. With a 32-bit long, 64-bit Windows misreads every error
+// returned by the Firebird 5 client (errors appear as success, and walking
+// the vector can crash).
+#include <stdint.h>
+typedef intptr_t ISC_STATUS;
 typedef long IPTR;
 typedef unsigned long U_IPTR;
 typedef void (*FPTR_VOID) ();
