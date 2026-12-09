@@ -4387,30 +4387,48 @@ void CMainFrame::OnFileBackupClick( wxCommandEvent& WXUNUSED(event) )
 			backupFile += wxT(".vvvbk");
 	}
 
-	// check if the file already exists
-	if( wxFileExists(backupFile) ) {
-		CUtils::MsgErr( _("Unable to continue. You have choosen an existing file:\n\n") + backupFile + _("\n\nYou must type the name of a non-existing file.") );
-		return;
-	}
+	// The checks below use this machine's file system, so they are only
+	// meaningful for an embedded catalog or for a server on localhost. A
+	// server on another computer creates the backup file itself, on its own
+	// file system: pre-checking or creating it here would test the wrong path.
+	const bool localBackupFile = !DBConnectionData.connectToServer || DBConnectionData.IsLocalhost();
 
-	// check if we can create the file
-	wxFile f;
-	{
-		wxLogNull ln;
-		if( !f.Create(backupFile) ) {
-			CUtils::MsgErr( _("Unable to continue: you have choosen a folder where you do not have the right to create a file.") );
+	if( localBackupFile ) {
+		// check if the file already exists
+		if( wxFileExists(backupFile) ) {
+			CUtils::MsgErr( _("Unable to continue. You have choosen an existing file:\n\n") + backupFile + _("\n\nYou must type the name of a non-existing file.") );
 			return;
 		}
+
+		// check if we can create the file
+		wxFile f;
+		{
+			wxLogNull ln;
+			if( !f.Create(backupFile) ) {
+				CUtils::MsgErr( _("Unable to continue: you have choosen a folder where you do not have the right to create a file.") );
+				return;
+			}
+		}
+		f.Close();
+		wxRemoveFile(backupFile);
 	}
-	f.Close();
-	wxRemoveFile(backupFile);
 
 	wxBusyCursor wait;
 	wxYield();
 	
 	// backup the database
 	DBConnectionData.GetConnectionData( serverName, userName, password );
-	CBaseDB::BackupFirebirdDatabase( serverName, userName, password, backupFile, CBaseDB::GetDatabase()->GetDatabaseName() );
+	try {
+		CBaseDB::BackupFirebirdDatabase( serverName, userName, password, backupFile, CBaseDB::GetDatabase()->GetDatabaseName() );
+	}
+	catch( CDataErrorException& e ) {
+		CUtils::MsgErr( _("The backup failed.\n\n") + wxString( e.what(), wxConvLocal ) );
+		return;
+	}
+	catch( IBPP::Exception& e ) {
+		CUtils::MsgErr( _("The backup failed.\n\n") + wxString( e.ErrorMessage(), wxConvLocal ) );
+		return;
+	}
 
 	CUtils::MsgInfo( _("Backup completed") );
 

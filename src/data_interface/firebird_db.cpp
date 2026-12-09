@@ -148,6 +148,29 @@ void CFirebirdDB::Connect(void) {
 		// access to the catalog file.
 		throw CDataErrorException( wxT("The catalog could not be opened: it may be in use by another program."), CDataErrorException::ecCatalogInUse );
 	}
+
+	if( !serverName.empty() ) {
+		// A server catalog can be stored with Firebird's read-only header flag,
+		// which cannot be seen in the client-side file. Ask the server instead:
+		// MON$READ_ONLY exists in Firebird 5. On an older server the query
+		// fails and the catalog is treated as writable (the engine still
+		// reports its own error on the first write).
+		try {
+			Transaction infoTr = TransactionFactory( db, amRead );
+			infoTr->Start();
+			Statement infoSt = StatementFactory( db, infoTr );
+			infoSt->Execute( "SELECT MON$READ_ONLY FROM MON$DATABASE" );
+			int32_t readOnly = 0;
+			if( infoSt->Fetch() )
+				infoSt->Get( 1, readOnly );
+			infoSt->Close();
+			infoTr->Commit();
+			isReadOnly = ( readOnly != 0 );
+		}
+		catch( ... ) {
+			isReadOnly = false;
+		}
+	}
 }
 
 bool CFirebirdDB::TestServerConnection( wxString serverName, wxString userName, wxString password ) {
@@ -221,6 +244,11 @@ void CFirebirdDB::EnsureWritable(void) {
 		// attachment mode: the caller must call EnsureWritable() before it
 		// starts the transaction.
 		throw CDataErrorException( wxT("The catalog is read-only and cannot be switched to editing mode now."), CDataErrorException::ecCatalogInUse );
+	}
+	if( !serverName.empty() ) {
+		// The flag belongs to the shared database, not to this file: do not
+		// change it behind the backs of the other users of the server.
+		throw CDataErrorException( wxT("The catalog is read-only on the database server. A server administrator must set it to read-write (for example with gfix -mode read_write) before it can be edited."), CDataErrorException::ecCatalogInUse );
 	}
 	SetReadOnly( false );
 }
@@ -406,7 +434,11 @@ void CFirebirdDB::UpdateStatistics( UpdateStatisticsTables ust ) {
 	catch( ... ) {
 		if( !inTransaction )
 			TransactionRollback();
-		throw;
+		// Statistics only speed up queries: a failure here (for example a
+		// server user without ALTER rights on the catalog tables, or a
+		// read-only catalog) must not abort the operation that changed the
+		// data. The caller's transaction is left usable and can still commit.
+		wxLogDebug( wxT("Updating catalog statistics failed; continuing without them") );
 	}
 }
 
