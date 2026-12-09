@@ -8,7 +8,7 @@
 #   toolchain + wxWidgets  - distribution packages (apt: cmake, g++,
 #                            libwxgtk3.2-dev; libtommath1 for the bundled
 #                            Firebird client)
-#   TagLib         2.3.1   - built from source into /usr/local when the
+#   TagLib         2.3.2   - built from source into /usr/local when the
 #                            system TagLib is older than 2.0 (the code is
 #                            developed against TagLib 2)
 #   Firebird       5.0.4   - official Linux tarball into
@@ -43,8 +43,8 @@ fi
 
 # --- TagLib ------------------------------------------------------------------
 if [ "${SKIP_TAGLIB:-0}" != "1" ]; then
-  TL_VERSION=2.3.1
-  TL_SHA256='a19d90e6fd41d09a0281ec0fe762d51491d7a6ccffc923c4f7868c5e647ca230'
+  TL_VERSION=2.3.2
+  TL_SHA256='3ca2d8afaa7f1cf7f6ed10e511ebc368bfacd6dcaa3dbfa690b89e502e8963dc'
   TL_URL="https://github.com/taglib/taglib/releases/download/v${TL_VERSION}/taglib-${TL_VERSION}.tar.gz"
   tl_version_found="$(pkg-config --modversion taglib 2>/dev/null || echo 0)"
   if [ "$(printf '%s\n%s\n' "2.0" "${tl_version_found}" | sort -V | head -1)" = "2.0" ]; then

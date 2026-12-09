@@ -19,7 +19,7 @@ below).
 
 **All platforms:**
 
-- Modernized toolchain: wxWidgets 3.2 (3.3 on macOS), TagLib 2.3, and the embedded
+- Modernized toolchain: wxWidgets 3.2 (3.3 on macOS), TagLib 2.3.2, and the embedded
   database engine moved from Firebird 2.1 to **Firebird 5**.
 - Old catalogs use the Firebird 2 on-disk format and are detected early, and
   the app can convert them itself (see below); command-line mode reports the
@@ -101,7 +101,7 @@ component (Visual Studio 18 2026 generator tested), Windows PowerShell 5.1.
 Populate a `deps/` folder next to (or one level above) this checkout. The
 script `scripts/fetch-windows-deps.ps1` does that for you from the official
 downloads (wxWidgets 3.2.8 prebuilt MSVC x64 binaries, the Firebird 5.0.4
-zip kit and a static TagLib 2.3.1 build; needs 7-Zip, CMake and the
+zip kit and a static TagLib 2.3.2 build; needs 7-Zip, CMake and the
 Build Tools):
 
 ```powershell
@@ -112,7 +112,7 @@ or assemble the folders manually:
 
 ```text
 deps\wxWidgets-3.2.8-x64     official wxWidgets 3.2.8 MSVC prebuilt DLLs (+ headers)
-deps\taglib-install-x64      TagLib 2.3.1 static build (lib\tag.lib + include\taglib)
+deps\taglib-install-x64      TagLib 2.3.2 static build (lib\tag.lib + include\taglib)
 deps\firebird-5.0.4-x64      Firebird 5.0.4 runtime for the embedded engine
 ```
 

@@ -12,7 +12,7 @@
                            ReleaseDLL binaries) -> deps\wxWidgets-3.2.8-x64
         Firebird  5.0.4  - the official Windows zip kit (runtime files) ->
                            deps\firebird-5.0.4-x64
-        TagLib    2.3.1  - source tarball, built as a static library with
+        TagLib    2.3.2  - source tarball, built as a static library with
                            CMake -> deps\taglib-install-x64
 
     Every step is skipped when its target directory already looks complete,
@@ -58,11 +58,11 @@ $FB_VERSION   = '5.0.4'
 $FB_NAME      = 'Firebird-5.0.4.1812-0-windows-x64.zip'
 $FB_URL       = "https://github.com/FirebirdSQL/firebird/releases/download/v$FB_VERSION/$FB_NAME"
 
-$TL_VERSION   = '2.3.1'
+$TL_VERSION   = '2.3.2'
 $TL_NAME      = "taglib-$TL_VERSION.tar.gz"
 $TL_URL       = "https://github.com/taglib/taglib/releases/download/v$TL_VERSION/$TL_NAME"
 # SHA-256 digest published on the GitHub release asset
-$TL_SHA256    = 'a19d90e6fd41d09a0281ec0fe762d51491d7a6ccffc923c4f7868c5e647ca230'
+$TL_SHA256    = '3ca2d8afaa7f1cf7f6ed10e511ebc368bfacd6dcaa3dbfa690b89e502e8963dc'
 
 # --- helpers ----------------------------------------------------------------
 function Find-SevenZip {
@@ -202,7 +202,7 @@ if (-not $SkipTagLib) {
             Write-Host "Extracting TagLib into $tlSrc"
             New-Item -ItemType Directory -Force -Path $tlSrc | Out-Null
             # two-step unpack: gzip first, then tar (7z keeps the inner name,
-            # e.g. taglib-2.3.1.tar)
+            # e.g. taglib-2.3.2.tar)
             $tar = $local -replace '\.gz$', ''
             & $7z x "-o$DownloadDir" $local -y | Out-Null
             if ($LASTEXITCODE -ne 0 -or -not (Test-Path $tar)) { throw '7z failed to unpack the TagLib tarball (gzip pass)' }
