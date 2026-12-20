@@ -22,7 +22,7 @@ msgstr "Introduceți sau selectați calea către discul pentru catalogare."
 #: ..\src/catalog_volume.cpp:186 ..\src/exportdata.cpp:222
 #: ..\src/opencatalog.cpp:173 ..\src/restore.cpp:166 ..\src/restore.cpp:178
 #: ..\src/update_volume.cpp:195
-msgid "..."
+msgid " ... "
 msgstr "..."
 
 #: ..\src/catalog_volume.cpp:189 ..\src/dlg_file_information.cpp:386

@@ -219,7 +219,7 @@ void CDialogExportData::CreateControls()
     m_FileNameCtrl = new wxTextCtrl( itemDialog1, ID_EXPORT_FILENAME, wxEmptyString, wxDefaultPosition, wxSize(FromDIP(250), -1), 0 );
     itemBoxSizer9->Add(m_FileNameCtrl, 1, wxALIGN_CENTER_VERTICAL|wxALL, FromDIP(5));
 
-    m_BrowseCtrl = new wxButton( itemDialog1, ID_EXPORT_BROWSE, _("..."), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
+    m_BrowseCtrl = new wxButton( itemDialog1, ID_EXPORT_BROWSE, _(" ... "), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
     itemBoxSizer9->Add(m_BrowseCtrl, 0, wxALIGN_CENTER_VERTICAL|wxRIGHT|wxTOP|wxBOTTOM, FromDIP(5));
 
 #if defined(__WXMSW__)

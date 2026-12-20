@@ -21,7 +21,7 @@ msgstr "Entrez ou sélectionnez le volume à cataloguer"
 #: Z:\Sviluppo_C++\VVV\src/restore.cpp:166
 #: Z:\Sviluppo_C++\VVV\src/restore.cpp:178
 #: Z:\Sviluppo_C++\VVV\src/update_volume.cpp:195
-msgid "..."
+msgid " ... "
 msgstr "..."
 
 #: Z:\Sviluppo_C++\VVV\src/catalog_volume.cpp:189

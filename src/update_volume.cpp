@@ -195,7 +195,7 @@ void CDialogUpdateVolume::CreateControls()
     m_VolumePath = new wxTextCtrl( itemDialog1, ID_VOLUME_PATH, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
     itemBoxSizer7->Add(m_VolumePath, 1, wxALIGN_CENTER_VERTICAL|wxALL, FromDIP(5));
 
-    m_VolumeBrowse = new wxButton( itemDialog1, ID_VOLUME_BROWSE, _("..."), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
+    m_VolumeBrowse = new wxButton( itemDialog1, ID_VOLUME_BROWSE, _(" ... "), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
     itemBoxSizer7->Add(m_VolumeBrowse, 0, wxALIGN_CENTER_VERTICAL|wxRIGHT|wxTOP|wxBOTTOM, FromDIP(5));
 
     wxBoxSizer* itemBoxSizer10 = new wxBoxSizer(wxHORIZONTAL);

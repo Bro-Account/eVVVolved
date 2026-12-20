@@ -170,7 +170,7 @@ void CDialogOpenCatalog::CreateControls()
     m_CatalogNameCtrl = new wxTextCtrl( itemDialog1, ID_OPENDIALOG_CATALOG_NAME, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
     itemBoxSizer6->Add(m_CatalogNameCtrl, 1, wxALIGN_CENTER_VERTICAL|wxALL, FromDIP(5));
 
-    m_BrowseCtrl = new wxButton( itemDialog1, ID_OPENDIALOG_BROWSE, _("..."), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
+    m_BrowseCtrl = new wxButton( itemDialog1, ID_OPENDIALOG_BROWSE, _(" ... "), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
     itemBoxSizer6->Add(m_BrowseCtrl, 0, wxALIGN_CENTER_VERTICAL|wxRIGHT|wxTOP|wxBOTTOM, FromDIP(5));
 
 #if defined(__WXMSW__)

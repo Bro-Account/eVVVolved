@@ -163,7 +163,7 @@ void CDialogRestore::CreateControls()
     m_BackupNameCtrl = new wxTextCtrl( itemDialog1, ID_RESTOREDIALOG_BACKUP, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
     itemBoxSizer7->Add(m_BackupNameCtrl, 1, wxALIGN_CENTER_VERTICAL|wxALL, FromDIP(5));
 
-    m_BrowseBackupCtrl = new wxButton( itemDialog1, ID_RESTOREDIALOG_BROWSE_BACKUP, _("..."), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
+    m_BrowseBackupCtrl = new wxButton( itemDialog1, ID_RESTOREDIALOG_BROWSE_BACKUP, _(" ... "), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
     itemBoxSizer7->Add(m_BrowseBackupCtrl, 0, wxALIGN_CENTER_VERTICAL|wxRIGHT|wxTOP|wxBOTTOM, FromDIP(5));
 
     wxStaticText* itemStaticText10 = new wxStaticText( itemDialog1, wxID_STATIC, _("New catalog:"), wxDefaultPosition, wxDefaultSize, 0 );
@@ -175,7 +175,7 @@ void CDialogRestore::CreateControls()
     m_CatalogNameCtrl = new wxTextCtrl( itemDialog1, ID_RESTOREDIALOG_CATALOG, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
     itemBoxSizer11->Add(m_CatalogNameCtrl, 1, wxALIGN_CENTER_VERTICAL|wxALL, FromDIP(5));
 
-    m_BrowseCatalogCtrl = new wxButton( itemDialog1, ID_RESTOREDIALOG_BROWSE_CATALOG, _("..."), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
+    m_BrowseCatalogCtrl = new wxButton( itemDialog1, ID_RESTOREDIALOG_BROWSE_CATALOG, _(" ... "), wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT );
     itemBoxSizer11->Add(m_BrowseCatalogCtrl, 0, wxALIGN_CENTER_VERTICAL|wxRIGHT|wxTOP|wxBOTTOM, FromDIP(5));
 
 #if defined(__WXMSW__)
