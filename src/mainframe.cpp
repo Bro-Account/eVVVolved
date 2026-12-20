@@ -643,6 +643,9 @@ BEGIN_EVENT_TABLE( CMainFrame, wxFrame )
     EVT_TREE_ITEM_EXPANDING( ID_TREE_CONTROL_VIRTUAL, CMainFrame::OnTreeControlVirtualItemExpanding )
     EVT_TREE_ITEM_MENU( ID_TREE_CONTROL_VIRTUAL, CMainFrame::OnTreeControlVirtualItemMenu )
 
+    EVT_LIST_ITEM_SELECTED( CRightPaneList::ID_LIST_CONTROL, CMainFrame::OnListControlItemSelected )
+    EVT_LIST_ITEM_DESELECTED( CRightPaneList::ID_LIST_CONTROL, CMainFrame::OnListControlItemDeselected )
+
 	EVT_MENU_RANGE( wxID_FILE1, wxID_FILE9, CMainFrame::OnMRUFile)
 
     EVT_BUTTON( ID_BUTTON_SEARCH, CMainFrame::OnButtonSearchClick )
@@ -926,6 +929,8 @@ void CMainFrame::Init()
 
 	nPhysicalFiles = nVirtualFiles = nSearchFiles = 0;
 	sizePhysicalFiles = sizeVirtualFiles =  sizeSearchFiles = 0;
+	sizePhysicalFilesTotal = 0;
+	m_SelectionStatusUpdateScheduled = false;
 
 	m_CurrentlyShowingAudioMetadata = false;
 	m_IgnoreTreeCtrlEvents = false;
@@ -1042,9 +1047,9 @@ void CMainFrame::CreateControls()
     m_StatusBar = new wxStatusBar( itemFrame1, ID_STATUSBAR1, wxST_SIZEGRIP );
     m_StatusBar->SetFieldsCount(4);
     int m_StatusBarWidths[4];
-    m_StatusBarWidths[0] = FromDIP(300);
+    m_StatusBarWidths[0] = FromDIP(200);
     m_StatusBarWidths[1] = FromDIP(150);
-    m_StatusBarWidths[2] = FromDIP(150);
+    m_StatusBarWidths[2] = FromDIP(250);
     m_StatusBarWidths[3] = -1;
     m_StatusBar->SetStatusWidths(4, m_StatusBarWidths);
     itemFrame1->SetStatusBar(m_StatusBar);
@@ -1827,7 +1832,7 @@ void CMainFrame::OnViewPhysicalClick( wxCommandEvent& event )
 	ShowPhysicalView();
 	sw->SplitVertically( GetTreePhysicalControl(), lctl );
 	sw->SetSashPosition( sp );
-	UpdateStatusBar( nPhysicalFiles, sizePhysicalFiles );
+	UpdateStatusBar( nPhysicalFiles, sizePhysicalFiles, sizePhysicalFilesTotal );
 
 }
 
@@ -1857,7 +1862,7 @@ void CMainFrame::OnViewVirtualClick( wxCommandEvent& event )
 	ShowVirtualView();
 	sw->SplitVertically( GetTreeVirtualControl(), lctl );
 	sw->SetSashPosition( sp );
-	UpdateStatusBar( nVirtualFiles, sizeVirtualFiles );
+	UpdateStatusBar( nVirtualFiles, sizeVirtualFiles, sizeVirtualFiles );
 
 }
 
@@ -2044,7 +2049,16 @@ void CMainFrame::ShowFolderFiles( wxTreeItemId itemID ) {
 
 	lctl->Show();
 
-    UpdateStatusBar( nPhysicalFiles, sizePhysicalFiles );
+	// the subfolder sizes are already available: add them to the total shown
+	// in the status bar (no further query needed)
+	sizePhysicalFilesTotal = sizePhysicalFiles;
+	if( m_ShowFolderSizes ) {
+		std::map<long, wxLongLong>::const_iterator it;
+		for( it = folderSizes.begin(); it != folderSizes.end(); ++it )
+			sizePhysicalFilesTotal += it->second;
+	}
+
+    UpdateStatusBar( nPhysicalFiles, sizePhysicalFiles, sizePhysicalFilesTotal );
 }
 
 // shows in the listview the files contained in the currently selected folder
@@ -2134,7 +2148,7 @@ void CMainFrame::ShowVirtualFolderFiles( wxTreeItemId itemID ) {
 
     lctl->Show();
 
-    UpdateStatusBar( nVirtualFiles, sizeVirtualFiles );
+    UpdateStatusBar( nVirtualFiles, sizeVirtualFiles, sizeVirtualFiles );
 }
 
 // shows in the listview the files contained in the currently selected virtual folder
@@ -3071,7 +3085,7 @@ void CMainFrame::OnViewSearchClick( wxCommandEvent& event )
 
 	nSearchFiles = 0;
 	sizeSearchFiles = 0;
-	UpdateStatusBar( nSearchFiles, sizeSearchFiles );
+	UpdateStatusBar( nSearchFiles, sizeSearchFiles, sizeSearchFiles );
 }
 
 /*!
@@ -3171,7 +3185,7 @@ void CMainFrame::ApplyAppearance( int appearance ) {
 // a borderless button in an extra, last status bar field; a click cycles system -> light -> dark
 void CMainFrame::CreateAppearanceButton(void) {
 #if wxCHECK_VERSION(3, 3, 0) && defined(__WXOSX__)
-	int widths[5] = { 300, 150, 150, -1, 44 };
+	int widths[5] = { 200, 150, 250, -1, 44 };
 	m_StatusBar->SetFieldsCount( 5, widths );
 	m_AppearanceButton = new wxButton( m_StatusBar, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT | wxBORDER_NONE );
 	m_AppearanceButton->SetFont( m_AppearanceButton->GetFont().Scaled( 1.5f ) );
@@ -3399,7 +3413,7 @@ void CMainFrame::OnButtonSearchClick( wxCommandEvent& WXUNUSED(event) ) {
 		ltb.DoNotPlayBell();
 	}
 
-	UpdateStatusBar( nSearchFiles, sizeSearchFiles );
+	UpdateStatusBar( nSearchFiles, sizeSearchFiles, sizeSearchFiles );
 }
 
 int CMainFrame::AddRowToVirtualListControl( wxListCtrl* lctl, bool isFolder, wxString fileName, wxLongLong fileSize, wxString ext, wxDateTime dateTime, wxString physicalPath, long fileID, long virtualPathFileID, wxString fileDescription, long physicalFileID ) {
@@ -3549,7 +3563,37 @@ void CMainFrame::OnListControlItemActivated( wxListEvent& event )
 
 }
 
-void CMainFrame::UpdateStatusBar( long nObjects, wxLongLong sizeObjects ) {
+void CMainFrame::UpdateStatusBar( long nObjects, wxLongLong sizeObjects, wxLongLong sizeObjectsTotal ) {
+
+	// when objects are selected the status bar shows the selection instead of
+	// the summary of the whole list
+	wxListCtrl* lctl = GetListControl();
+	const long nSelected = ( lctl != NULL ? lctl->GetSelectedItemCount() : 0 );
+	if( nSelected > 0 ) {
+		wxLongLong sizeSelected = 0;
+		long nUnsizedFolders = 0;
+		long item = -1;
+		while( ( item = lctl->GetNextItem( item, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED ) ) != -1 ) {
+			MyListItemData* itemData = (MyListItemData*) lctl->GetItemData( item );
+			if( itemData == NULL ) continue;
+			sizeSelected += itemData->GetSize();
+			// a folder has a size only when folder sizes are shown
+			if( itemData->IsFolder() && !( m_CurrentView == cvPhysical && m_ShowFolderSizes ) )
+				nUnsizedFolders++;
+		}
+
+		m_StatusBar->SetStatusText( wxString::Format( _("Selected: %ld of %ld"), nSelected, nObjects ), sbeObjectsNumber );
+
+		wxString s;
+		if( sizeSelected > 0 || nUnsizedFolders == 0 )
+			s = _("Selected size: ") + CUtils::HumanReadableFileSize( sizeSelected );
+		if( nUnsizedFolders == 1 )
+			s += ( s.empty() ? wxT("") : wxT(" ") ) + _("(+ 1 folder)");
+		else if( nUnsizedFolders > 1 )
+			s += ( s.empty() ? wxT("") : wxT(" ") ) + wxString::Format( _("(+ %ld folders)"), nUnsizedFolders );
+		m_StatusBar->SetStatusText( s, sbeObjectsSize );
+		return;
+	}
 
 	if( nObjects == 0 )
 		m_StatusBar->SetStatusText( wxEmptyString, sbeObjectsNumber );
@@ -3558,13 +3602,52 @@ void CMainFrame::UpdateStatusBar( long nObjects, wxLongLong sizeObjects ) {
 		m_StatusBar->SetStatusText( s, sbeObjectsNumber );
 	}
 
-	if( sizeObjects == 0 )
+	if( sizeObjectsTotal == 0 )
 		m_StatusBar->SetStatusText( wxEmptyString, sbeObjectsSize );
 	else {
-		wxString s = _("Total size: ") + CUtils::HumanReadableFileSize( sizeObjects );
-		m_StatusBar->SetStatusText( s, sbeObjectsSize );
+		// "Total size" only when the subfolders are included in the value,
+		// "File size" when the folders are not counted
+		wxString label = ( sizeObjectsTotal != sizeObjects ? _("Total size: ") : _("File size: ") );
+		m_StatusBar->SetStatusText( label + CUtils::HumanReadableFileSize( sizeObjectsTotal ), sbeObjectsSize );
 	}
 
+}
+
+// a selection change only queues a refresh: a select-all sends one event per
+// item and updating the status bar for each of them would be quadratic
+void CMainFrame::ScheduleSelectionStatusUpdate() {
+	if( m_SelectionStatusUpdateScheduled ) return;
+	m_SelectionStatusUpdateScheduled = true;
+	CallAfter( [this]() {
+		m_SelectionStatusUpdateScheduled = false;
+		RefreshStatusForCurrentView();
+	} );
+}
+
+void CMainFrame::RefreshStatusForCurrentView() {
+	switch( m_CurrentView ) {
+		case cvPhysical:
+			UpdateStatusBar( nPhysicalFiles, sizePhysicalFiles, sizePhysicalFilesTotal );
+			break;
+		case cvVirtual:
+			UpdateStatusBar( nVirtualFiles, sizeVirtualFiles, sizeVirtualFiles );
+			break;
+		case cvSearch:
+			UpdateStatusBar( nSearchFiles, sizeSearchFiles, sizeSearchFiles );
+			break;
+		default:
+			wxASSERT( false );
+	}
+}
+
+void CMainFrame::OnListControlItemSelected( wxListEvent& event ) {
+	event.Skip();
+	ScheduleSelectionStatusUpdate();
+}
+
+void CMainFrame::OnListControlItemDeselected( wxListEvent& event ) {
+	event.Skip();
+	ScheduleSelectionStatusUpdate();
 }
 
 
@@ -5223,7 +5306,7 @@ void CMainFrame::OnViewShowInPhysicalViewClick( wxCommandEvent& event )
 	ShowPhysicalView();
 	sw->SplitVertically( GetTreePhysicalControl(), lctl );
 	sw->SetSashPosition( sp );
-	UpdateStatusBar( nPhysicalFiles, sizePhysicalFiles );
+	UpdateStatusBar( nPhysicalFiles, sizePhysicalFiles, sizePhysicalFilesTotal );
 
 	// move to the physical path
 	wxTreeCtrl* tctl = GetTreePhysicalControl();

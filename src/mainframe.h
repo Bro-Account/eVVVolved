@@ -292,6 +292,12 @@ public:
     /// wxEVT_UPDATE_UI event handler for ID_VIEW_FOLDER_SIZES
     void OnViewFolderSizesUpdate( wxUpdateUIEvent& event );
 
+    /// wxEVT_COMMAND_LIST_ITEM_SELECTED event handler for ID_LIST_CONTROL
+    void OnListControlItemSelected( wxListEvent& event );
+
+    /// wxEVT_COMMAND_LIST_ITEM_DESELECTED event handler for ID_LIST_CONTROL
+    void OnListControlItemDeselected( wxListEvent& event );
+
     /// wxEVT_COMMAND_MENU_SELECTED event handler for ID_MENU_OPENFILE_FOLDER
     void OnMenuOpenfileFolderClick( wxCommandEvent& event );
 
@@ -505,9 +511,14 @@ private:
 	// true if the list control is showing audio metadata, false otherwise
 	bool m_CurrentlyShowingAudioMetadata;
 
-	// number and total size of the files shown in each view
+	// number and total size of the objects shown in each view; the physical
+	// total also includes the subfolders when folder sizes are shown
 	long nPhysicalFiles, nVirtualFiles, nSearchFiles;
 	wxLongLong sizePhysicalFiles, sizeVirtualFiles, sizeSearchFiles;
+	wxLongLong sizePhysicalFilesTotal;
+
+	// true while a status bar update after a selection change is already queued
+	bool m_SelectionStatusUpdateScheduled;
 
 	// minimum duration of a task (in seconds) before playing a beep at task end
 	int m_BeepTime;
@@ -628,7 +639,16 @@ private:
 	int AddRowToVirtualListControl( wxListCtrl* lctl, bool isFolder, wxString fileName, wxLongLong fileSize, wxString ext, wxDateTime dateTime, wxString physicalPath, long fileID, long virtualPathFileID, wxString fileDescription, long physicalFileID );
 
 	// updates the content of the status bar: it does not use the first element because it is used by the menu/toolbar
-	void UpdateStatusBar( long nObjects, wxLongLong sizeObjects );
+	// when objects are selected it shows the selection instead of the whole list
+	// sizeObjectsTotal is the size including the subfolders, when it is known
+	void UpdateStatusBar( long nObjects, wxLongLong sizeObjects, wxLongLong sizeObjectsTotal );
+
+	// queues a status bar refresh after a selection change: a select-all sends
+	// one event per item, so the refresh is done once from the event loop
+	void ScheduleSelectionStatusUpdate();
+
+	// updates the status bar using the counters of the current view
+	void RefreshStatusForCurrentView();
 
 	// adds the audio metadata to the current listview row
 	void AddAudioMetatataToListControl( CFilesAudioMetadata fam, wxListCtrl *lctl, int itemIndex, int firstColumnIndex );
