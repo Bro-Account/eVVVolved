@@ -57,6 +57,7 @@ in the cpp file
 
 #include <wx/window.h>
 #include "wx/config.h"
+#include <vector>
 
 class CWindowPosition {
 
@@ -76,6 +77,11 @@ public:
 
 	// return true if the given window position and size will fit in the screen
 	static bool CheckCoordinates( int x, int y, int w, int h );
+
+	// the display-independent part of CheckCoordinates(): true if rect
+	// overlaps one of the given display areas enough to stay usable. An empty
+	// display list means "no display information": the rect is accepted.
+	static bool IsVisibleOnAnyDisplay( const wxRect& rect, const std::vector<wxRect>& displays );
 
 private:
 

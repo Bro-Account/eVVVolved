@@ -29,8 +29,11 @@
 
 #include <wx/longlong.h>
 #include <wx/string.h>
+#include <wx/fileconf.h>
+#include <wx/filename.h>
 
 #include <iostream>
+#include <vector>
 
 static int g_Failures = 0;
 
@@ -170,10 +173,46 @@ int main()
 		CheckEqual( empty.CreateWhereClause( wxT("FILE_NAME"), fskContains ), wxT(""), wxT("search empty clause") );
 	}
 
-	// Saved window positions are not tested here: CheckCoordinates() asks the
-	// display about its geometry, and this test also runs headless in CI where
-	// there is no GDK screen. The GUI smoke test covers that path.
+	// a restored window must overlap a display: the multi-monitor positions
+	// and the visibility thresholds, checked without a real display
+	{
+		const std::vector<wxRect> oneDisplay = { wxRect( 0, 0, 1920, 1080 ) };
+		Check( CWindowPosition::IsVisibleOnAnyDisplay( wxRect( 100, 100, 800, 600 ), oneDisplay ), wxT("window inside the display") );
+		Check( !CWindowPosition::IsVisibleOnAnyDisplay( wxRect( 1920, 0, 800, 600 ), oneDisplay ), wxT("window beside the display") );
+		Check( CWindowPosition::IsVisibleOnAnyDisplay( wxRect( 1800, 100, 800, 600 ), oneDisplay ), wxT("120px overlap is visible") );
+		Check( !CWindowPosition::IsVisibleOnAnyDisplay( wxRect( 1850, 100, 800, 600 ), oneDisplay ), wxT("70px overlap is not visible") );
+		Check( !CWindowPosition::IsVisibleOnAnyDisplay( wxRect( 0, 1060, 800, 600 ), oneDisplay ), wxT("20px height overlap is not visible") );
+		const std::vector<wxRect> twoDisplays = { wxRect( 0, 0, 1920, 1080 ), wxRect( -1280, 0, 1280, 1024 ) };
+		Check( CWindowPosition::IsVisibleOnAnyDisplay( wxRect( -1000, 100, 800, 600 ), twoDisplays ), wxT("window on the left monitor") );
+		Check( CWindowPosition::IsVisibleOnAnyDisplay( wxRect( 0, 0, 800, 600 ), std::vector<wxRect>() ), wxT("no display information keeps the window") );
+	}
+
+	// CheckCoordinates() asks the display about its geometry, so only the
+	// size checks are tested here: this test also runs headless in CI where
+	// there is no GDK screen. The GUI smoke test covers the rest.
 	Check( !CWindowPosition::CheckCoordinates( 100, 100, 50, 50 ), wxT("tiny window rejected") );
+	Check( !CWindowPosition::CheckCoordinates( 100, 100, 99, 500 ), wxT("narrow window rejected") );
+	Check( !CWindowPosition::CheckCoordinates( 100, 100, 500, 99 ), wxT("short window rejected") );
+
+	// folder icon color: the Explorer amber default, a configured value and
+	// a malformed one, using a temporary config file
+	{
+		wxConfigBase* saved = wxConfigBase::Get( false );
+		const wxString cfgFile = wxFileName::CreateTempFileName( wxT("vvvtest") );
+		{
+			wxFileConfig conf( wxEmptyString, wxEmptyString, cfgFile, wxEmptyString, wxCONFIG_USE_LOCAL_FILE );
+			wxConfigBase::Set( &conf );
+			Check( CUtils::FolderIconColorFromConfig() == wxColour( FOLDER_COLOR_DEFAULT ), wxT("folder color default") );
+			conf.SetPath( wxT("/Settings") );
+			conf.Write( wxT("FolderColor"), wxT("#123456") );
+			const wxColour fromConfig = CUtils::FolderIconColorFromConfig();
+			Check( fromConfig.Red() == 0x12 && fromConfig.Green() == 0x34 && fromConfig.Blue() == 0x56, wxT("folder color from config") );
+			conf.Write( wxT("FolderColor"), wxT("not a colour") );
+			Check( CUtils::FolderIconColorFromConfig() == wxColour( FOLDER_COLOR_DEFAULT ), wxT("malformed folder color falls back") );
+		}
+		wxConfigBase::Set( saved );
+		wxRemoveFile( cfgFile );
+	}
 
 	if( g_Failures == 0 )
 		std::cout << "All helper tests passed.\n";

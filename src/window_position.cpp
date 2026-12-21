@@ -98,12 +98,18 @@ bool CWindowPosition::CheckCoordinates( int x, int y, int w, int h ) {
 
 	// Check against every display, not only the primary one: a window on a
 	// monitor left of or above the primary has negative coordinates.
-	wxRect rect( x, y, w, h );
 	const unsigned int nDisplays = wxDisplay::GetCount();
-	if( nDisplays == 0 )
+	std::vector<wxRect> displays;
+	for( unsigned int i = 0; i < nDisplays; i++ )
+		displays.push_back( wxDisplay( i ).GetClientArea() );
+	return IsVisibleOnAnyDisplay( wxRect( x, y, w, h ), displays );
+}
+
+bool CWindowPosition::IsVisibleOnAnyDisplay( const wxRect& rect, const std::vector<wxRect>& displays ) {
+	if( displays.empty() )
 		return true;	// no display information: do not reject the position
-	for( unsigned int i = 0; i < nDisplays; i++ ) {
-		wxRect visible = rect.Intersect( wxDisplay( i ).GetClientArea() );
+	for( size_t i = 0; i < displays.size(); i++ ) {
+		wxRect visible = rect.Intersect( displays[i] );
 		if( visible.width >= 100 && visible.height >= 50 )
 			return true;
 	}
