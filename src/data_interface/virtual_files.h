@@ -37,8 +37,8 @@ public:
 	
 	// data members ----------------------------
 	CNullableLong FileID;
-	long VirtualPathID;
-	long PhysicalFileID;
+	int64_t VirtualPathID;
+	int64_t PhysicalFileID;
 	CNullableLong VirtualPathFileID;
 
 	// data from the referenced physical file. Only filled by queries
@@ -55,19 +55,19 @@ public:
 
 	// starts a multirow query that returns all the files from a given VirtualPathID
 	// always returns a join between VIRTUAL_FILES and FILES
-	void DBStartQueryListFiles( long VirtualPathID );
+	void DBStartQueryListFiles( int64_t VirtualPathID );
 
 	// searches all the files in a folder and its subfolders
-	void DBStartSearchFolderFilesSQL( long folderID, const wxString& wh );
+	void DBStartSearchFolderFilesSQL( int64_t folderID, const wxString& wh );
 
 	// true if this row represents a folder
 	bool IsFolder(void) { return !VirtualPathFileID.IsNull(); }
 
 	// return a vector containing all the extensions found in a folder
-	static std::vector<wxString> ListFolderExtensions( long PathID );
+	static std::vector<wxString> ListFolderExtensions( int64_t PathID );
 
 	// return a vector containing all the virtual path IDs for this virtual file
-	static std::vector<long> ListVirtualPathIDs( long FileID );
+	static std::vector<int64_t> ListVirtualPathIDs( int64_t FileID );
 
 protected:
 
@@ -76,8 +76,8 @@ protected:
 	void FB_DbUpdate(void);
 	void FB_DbDelete(void);
 	void FB_FetchRow(void);
-	static std::vector<wxString> FB_ListFolderExtensions( long PathID );
-	static std::vector<long> FB_ListVirtualPathIDs( long FileID );
+	static std::vector<wxString> FB_ListFolderExtensions( int64_t PathID );
+	static std::vector<int64_t> FB_ListVirtualPathIDs( int64_t FileID );
 
 };
 

@@ -58,7 +58,7 @@ wxString Long2SQL( long num ) {
 void CopyGenerator( Database dbIn, Database dbOut, wxString generatorName ) {
 	wxString sql;
 	int64_t tmp;
-	long genValue;
+	int64_t genValue;
 
 	Transaction trIn = TransactionFactory( dbIn );
 	Transaction trOut = TransactionFactory( dbOut );
@@ -73,7 +73,7 @@ void CopyGenerator( Database dbIn, Database dbOut, wxString generatorName ) {
 	stIn->Execute( CUtils::DBwx2std(sql) );
 	stIn->Fetch();
 	stIn->Get("NEW_ID", tmp);
-	genValue = (long) tmp;
+	genValue = tmp;
 
 	sql = wxT("SET GENERATOR ") + generatorName + wxT(" TO ") + CUtils::long2string(genValue);
 	stOut->Execute( CUtils::DBwx2std(sql) );
@@ -100,11 +100,11 @@ void CopyVolumes( Database dbIn, Database dbOut ) {
 	while( stIn->Fetch() ) {
 		int64_t tmp;
 		std::string stmp;
-		long VolumeID;
+		int64_t VolumeID;
 		wxString VolumeDescription, VolumeName;
 
 		stIn->Get("VOLUME_ID", tmp);
-		VolumeID = (long) tmp;
+		VolumeID = tmp;
 		stIn->Get( "VOLUME_NAME", stmp );
 		VolumeName = CUtils::std2wx( stmp );
 		if( stIn->IsNull("VOLUME_DESCRIPTION") ) {
@@ -153,19 +153,19 @@ void CopyPaths( Database dbIn, Database dbOut ) {
 		std::string stmp;
 		
 		wxString PathName, PathDescription;
-		long FatherID, PathID, VolumeID;
+		int64_t FatherID, PathID, VolumeID;
 
 		stIn->Get( "PATH_NAME", stmp );
 		PathName = CUtils::std2wx( stmp );
 		stIn->Get("PATH_ID", tmp);
-		PathID = (long) tmp;
+		PathID = tmp;
 		stIn->Get("VOLUME_ID", tmp);
-		VolumeID = (long) tmp;
+		VolumeID = tmp;
 		if( stIn->IsNull("FATHER_ID") )
 			FatherID = -1;
 		else {
 			stIn->Get("FATHER_ID", tmp);
-			FatherID = (long) tmp;
+			FatherID = tmp;
 		}
 		if( stIn->IsNull("PATH_DESCRIPTION") ) {
 			PathDescription = wxEmptyString;
@@ -229,11 +229,11 @@ void CopyFiles( Database dbIn, Database dbOut ) {
 		
 		wxString FileName, FileDescription, FileExt;
 		wxLongLong FileSize;
-		long FileID, PathFileID, PathID;
+		int64_t FileID, PathFileID, PathID;
 		wxDateTime DateTime;
 
 		stIn->Get("FILE_ID", tmp);
-		FileID = (long) tmp;
+		FileID = tmp;
 		stIn->Get( "FILE_NAME", stmp );
 		FileName = CUtils::std2wx( stmp );
 		stIn->Get( "FILE_EXT", stmp );
@@ -246,13 +246,13 @@ void CopyFiles( Database dbIn, Database dbOut ) {
 			PathFileID = -1;
 		else {
 			stIn->Get("PATH_FILE_ID", tmp);
-			PathFileID = (long) tmp;
+			PathFileID = tmp;
 		}
 		if( stIn->IsNull("PATH_ID") )
 			PathID = -1;
 		else {
 			stIn->Get("PATH_ID", tmp);
-			PathID = (long) tmp;
+			PathID = tmp;
 		}
 		if( stIn->IsNull("FILE_DESCRIPTION") ) {
 			FileDescription = wxEmptyString;
@@ -311,12 +311,12 @@ void CopyFilesAudioMetadata( Database dbIn, Database dbOut ) {
 		int64_t tmp;
 		std::string stmp;
 
-		long FileID;
+		int64_t FileID;
 		wxString Artist, Title, Album, Comment, Genre;
 		int Bitrate, SampleRate, Channels, Length, Year, Number;
 
 		stIn->Get("FILE_ID", tmp);
-		FileID = (long) tmp;
+		FileID = tmp;
 		Artist = wxEmptyString;
 		Album = wxEmptyString;
 		Title = wxEmptyString;
@@ -401,23 +401,23 @@ void CopyVirtualPaths( Database dbIn, Database dbOut ) {
 		std::string stmp;
 		
 		wxString PathName;
-		long FatherID, PathID, PhysPathID;
+		int64_t FatherID, PathID, PhysPathID;
 
 		stIn->Get( "PATH", stmp );
 		PathName = CUtils::std2wx( stmp );
 		stIn->Get("PATH_ID", tmp);
-		PathID = (long) tmp;
+		PathID = tmp;
 		if( stIn->IsNull("FATHER_ID") )
 			FatherID = -1;
 		else {
 			stIn->Get("FATHER_ID", tmp);
-			FatherID = (long) tmp;
+			FatherID = tmp;
 		}
 		if( stIn->IsNull("PHYS_PATH_ID") )
 			PhysPathID = -1;
 		else {
 			stIn->Get("PHYS_PATH_ID", tmp);
-			PhysPathID = (long) tmp;
+			PhysPathID = tmp;
 		}
 
 
@@ -471,19 +471,19 @@ void CopyVirtualFiles( Database dbIn, Database dbOut ) {
 		int64_t tmp;
 		std::string stmp;
 		
-		long FileID, PhysicalFileID, VirtualPathID, VirtualPathFileID;
+		int64_t FileID, PhysicalFileID, VirtualPathID, VirtualPathFileID;
 
 		stIn->Get("FILE_ID", tmp);
-		FileID = (long) tmp;
+		FileID = tmp;
 		stIn->Get("VIRTUAL_PATH_ID", tmp);
-		VirtualPathID = (long) tmp;
+		VirtualPathID = tmp;
 		stIn->Get("PHYSICAL_FILE_ID", tmp);
-		PhysicalFileID = (long) tmp;
+		PhysicalFileID = tmp;
 		if( stIn->IsNull("VIRTUAL_PATH_FILE_ID") )
 			VirtualPathFileID = -1;
 		else {
 			stIn->Get("VIRTUAL_PATH_FILE_ID", tmp);
-			VirtualPathFileID = (long) tmp;
+			VirtualPathFileID = tmp;
 		}
 
 		wxString sql;

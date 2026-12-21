@@ -48,20 +48,20 @@ public:
 
 	// appends a physical path to the virtual path
 	// creates a virtual folder named as the physical folder and copies data in it
-	static void AppendPhysicalPath( long PhysicalPathID, long VirtualPathID );
+	static void AppendPhysicalPath( int64_t PhysicalPathID, int64_t VirtualPathID );
 
 	// appends a volume to the virtual path
 	// creates a virtual folder named as the volume name and copies data in it
-	static void AppendVolume( long VolumeID, long PhysicalPathID, long VirtualPathID );
+	static void AppendVolume( int64_t VolumeID, int64_t PhysicalPathID, int64_t VirtualPathID );
 
 	// adds a physical file to the virtual path
-	static void AddPhysicalFile( long PhysicalFileID, long VirtualPathID );
+	static void AddPhysicalFile( int64_t PhysicalFileID, int64_t VirtualPathID );
 
 	// renames a virtual path.
-	static void Rename( long VirtualPathID, wxString newName );
+	static void Rename( int64_t VirtualPathID, wxString newName );
 
 	// returns the full path
-	static wxString GetFullPath( long PathID );
+	static wxString GetFullPath( int64_t PathID );
 
 protected:
 
@@ -75,11 +75,11 @@ protected:
 	void FB_DbDelete(void);
 	void FB_FetchRow(void);
 
-	static void FB_AppendPhysicalPath( long PhysicalPathID, long VirtualPathID );
-	static void FB_AppendVolume( long VolumeID, long PhysicalPathID, long VirtualPathID );
-	static void FB_Rename( long VirtualPathID, wxString newName );
-	static void FB_AddPhysicalFile( long PhysicalFileID, long VirtualPathID );
-	static wxString FB_GetFullPath( long PathID );
+	static void FB_AppendPhysicalPath( int64_t PhysicalPathID, int64_t VirtualPathID );
+	static void FB_AppendVolume( int64_t VolumeID, int64_t PhysicalPathID, int64_t VirtualPathID );
+	static void FB_Rename( int64_t VirtualPathID, wxString newName );
+	static void FB_AddPhysicalFile( int64_t PhysicalFileID, int64_t VirtualPathID );
+	static wxString FB_GetFullPath( int64_t PathID );
 
 };
 

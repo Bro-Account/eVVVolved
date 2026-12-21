@@ -480,7 +480,7 @@ int CVvvApp::UpdateVolume( wxString catalogName, wxString volumeName, wxString v
 	// retrieve the volume ID
 	CVolumes vol;
 	vol.VolumeName = volumeName;
-	long volumeID = vol.GetIDFromName();
+	int64_t volumeID = vol.GetIDFromName();
 	if( volumeID < 0 ) {
 		CUtils::MsgStderr( _("Volume name not found") );
 		return -1;

@@ -272,7 +272,7 @@ void CDialogChooseVirtualFolder::LoadVirtualTreeControl(void) {
 	}
 }
 
-void CDialogChooseVirtualFolder::LoadVirtualFolderInTreeControl( wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, long fatherID ) {
+void CDialogChooseVirtualFolder::LoadVirtualFolderInTreeControl( wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, int64_t fatherID ) {
 
 	CVirtualPaths pth;
 	pth.DBStartQueryListPaths( fatherID );

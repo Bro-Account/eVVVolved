@@ -1,4 +1,4 @@
-﻿/*
+/*
 	This file is part of VVV (Virtual Volumes View)
 
 	Copyright (C) 2007, the VVV Development team
@@ -1301,7 +1301,7 @@ void CMainFrame::LoadTreeControl(void) {
 void CMainFrame::LoadVolumeInTreeControl( CVolumes vol, wxTreeCtrl* tctl, wxTreeItemId rootID ) {
 
 	// first retrieves the id of the root folder
-	long rootPathID = -1;
+	int64_t rootPathID = -1;
 	CPaths pth;
 	CNullableLong nl;
 	nl.SetNull(true);
@@ -1338,7 +1338,7 @@ void CMainFrame::LoadVolumeInTreeControl( CVolumes vol, wxTreeCtrl* tctl, wxTree
 }
 
 
-void CMainFrame::LoadFolderInTreeControl( long VolumeID, wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, long fatherID ) {
+void CMainFrame::LoadFolderInTreeControl( int64_t VolumeID, wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, int64_t fatherID ) {
 
 	CPaths pth;
 	pth.DBStartQueryListPaths( VolumeID, fatherID );
@@ -1404,7 +1404,7 @@ void CMainFrame::LoadVirtualTreeControl(void) {
 	}
 }
 
-void CMainFrame::LoadVirtualFolderInTreeControl( wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, long fatherID ) {
+void CMainFrame::LoadVirtualFolderInTreeControl( wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, int64_t fatherID ) {
 
 	CVirtualPaths pth;
 	pth.DBStartQueryListPaths( fatherID );
@@ -1988,7 +1988,7 @@ void CMainFrame::ShowFolderFiles( wxTreeItemId itemID ) {
 	bool foundAudioFiles = false;
 
 	// the recursive sizes of all direct subfolders, computed in one query
-	std::map<long, wxLongLong> folderSizes;
+	std::map<int64_t, wxLongLong> folderSizes;
 	if( m_ShowFolderSizes )
 		CPaths::GetChildrenFullSizes( itemData->GetPathID(), folderSizes );
 
@@ -2013,7 +2013,7 @@ void CMainFrame::ShowFolderFiles( wxTreeItemId itemID ) {
 		wxLongLong itemSize = files.FileSize;
 		if( files.IsFolder() ) {
 			if( m_ShowFolderSizes ) {
-				std::map<long, wxLongLong>::const_iterator it = folderSizes.find( files.PathFileID.IsNull() ? 0 : (long) files.PathFileID );
+				std::map<int64_t, wxLongLong>::const_iterator it = folderSizes.find( files.PathFileID.IsNull() ? 0 : (int64_t) files.PathFileID );
 				if( it != folderSizes.end() ) itemSize = it->second;
 				s = CUtils::HumanReadableFileSize( itemSize );
 			}
@@ -2029,7 +2029,7 @@ void CMainFrame::ShowFolderFiles( wxTreeItemId itemID ) {
 		    lctl->SetItem( i, 3, "" );
         }
 		lctl->SetItem( i, 4, FormatObjectDescriptionForListView(files.FileDescription) );
-		MyListItemData *itemData = new MyListItemData( files.FileID, -1, files.PathFileID.IsNull() ? 0 : (long) files.PathFileID, files.FileName, files.FileExt, itemSize, files.DateTime, files.IsFolder(), wxEmptyString, files.FileDescription );
+		MyListItemData *itemData = new MyListItemData( files.FileID, -1, files.PathFileID.IsNull() ? 0 : (int64_t) files.PathFileID, files.FileName, files.FileExt, itemSize, files.DateTime, files.IsFolder(), wxEmptyString, files.FileDescription );
 		lctl->SetItemPtrData( i, reinterpret_cast<wxUIntPtr>( itemData ) );
 
 		if( audioMetadataAvailable ) {
@@ -2061,7 +2061,7 @@ void CMainFrame::ShowFolderFiles( wxTreeItemId itemID ) {
 	// in the status bar (no further query needed)
 	sizePhysicalFilesTotal = sizePhysicalFiles;
 	if( m_ShowFolderSizes ) {
-		std::map<long, wxLongLong>::const_iterator it;
+		std::map<int64_t, wxLongLong>::const_iterator it;
 		for( it = folderSizes.begin(); it != folderSizes.end(); ++it )
 			sizePhysicalFilesTotal += it->second;
 	}
@@ -2120,7 +2120,7 @@ void CMainFrame::ShowVirtualFolderFiles( wxTreeItemId itemID ) {
 			foundAudioFiles = true;
 		}
 
-		int i = AddRowToVirtualListControl( lctl, files.IsFolder(), files.FileName, files.FileSize, files.FileExt, files.DateTime, files.FullPhysicalPath, files.FileID, files.VirtualPathFileID.IsNull() ? 0 : (long) files.VirtualPathFileID, files.FileDescription, files.PhysicalFileID );
+		int i = AddRowToVirtualListControl( lctl, files.IsFolder(), files.FileName, files.FileSize, files.FileExt, files.DateTime, files.FullPhysicalPath, files.FileID, files.VirtualPathFileID.IsNull() ? 0 : (int64_t) files.VirtualPathFileID, files.FileDescription, files.PhysicalFileID );
 
 		nVirtualFiles++;
 		sizeVirtualFiles += files.FileSize;
@@ -2187,7 +2187,7 @@ void CMainFrame::OnAddVirtualFolderClick( wxCommandEvent& WXUNUSED(event) )
 		m_ListViewHasFocus = listViewHadFocus;
 		return;
 	}
-	long virtualFolderId = cvf.GetVirtualFolderID();
+	int64_t virtualFolderId = cvf.GetVirtualFolderID();
 	cvf.GetCurrentPathArray( m_SelectedVirtualFolderForAdd );
 	m_ListViewHasFocus = listViewHadFocus;
 	if( virtualFolderId < 0 ) return;
@@ -2225,10 +2225,10 @@ void CMainFrame::OnAddVirtualFolderClick( wxCommandEvent& WXUNUSED(event) )
 
 		MyTreeItemData *itemData = (MyTreeItemData *) tctl->GetItemData(item);
 		if( itemData == NULL ) return;
-		long physicalFolderId = itemData->GetPathID();
+		int64_t physicalFolderId = itemData->GetPathID();
 
 		if( isVolumeItem ) {
-			long volumeID = itemData->GetVolumeID();
+			int64_t volumeID = itemData->GetVolumeID();
 			CVirtualPaths::AppendVolume( volumeID, physicalFolderId, virtualFolderId );
 		}
 		else
@@ -2301,7 +2301,7 @@ void CMainFrame::OnNewVirtualSubfolderClick( wxCommandEvent& WXUNUSED(event) )
 	wxTreeCtrl *tctl = GetTreeVirtualControl();
 	wxTreeItemId item = tctl->GetSelection();
     MyTreeItemData *itemData = (MyTreeItemData *) tctl->GetItemData(item);
-	long FatherID = itemData->GetPathID();
+	int64_t FatherID = itemData->GetPathID();
 
 	CreateNewVirtualFolder( FatherID, _("New virtual subfolder") );
 }
@@ -3346,7 +3346,7 @@ void CMainFrame::OnButtonSearchClick( wxCommandEvent& WXUNUSED(event) ) {
 					if( CAudioMetadata::IsAudioExtension(files.FileExt) ) {
 						foundAudioFiles = true;
 					}
-					AddRowToVirtualListControl( lctl, files.IsFolder(), files.FileName, files.FileSize, files.FileExt, files.DateTime, CPaths::GetFullPath(files.PathID), files.FileID, files.PathFileID.IsNull() ? 0 : (long) files.PathFileID, files.FileDescription, files.FileID );
+					AddRowToVirtualListControl( lctl, files.IsFolder(), files.FileName, files.FileSize, files.FileExt, files.DateTime, CPaths::GetFullPath(files.PathID), files.FileID, files.PathFileID.IsNull() ? 0 : (int64_t) files.PathFileID, files.FileDescription, files.FileID );
 					nSearchFiles++;
 					sizeSearchFiles += files.FileSize;
 				}
@@ -3373,7 +3373,7 @@ void CMainFrame::OnButtonSearchClick( wxCommandEvent& WXUNUSED(event) ) {
 					if( CAudioMetadata::IsAudioExtension(files.FileExt) ) {
 						foundAudioFiles = true;
 					}
-					AddRowToVirtualListControl( lctl, files.IsFolder(), files.FileName, files.FileSize, files.FileExt, files.DateTime, CPaths::GetFullPath(files.PathID), files.FileID, files.PathFileID.IsNull() ? 0 : (long) files.PathFileID, files.FileDescription, files.FileID );
+					AddRowToVirtualListControl( lctl, files.IsFolder(), files.FileName, files.FileSize, files.FileExt, files.DateTime, CPaths::GetFullPath(files.PathID), files.FileID, files.PathFileID.IsNull() ? 0 : (int64_t) files.PathFileID, files.FileDescription, files.FileID );
 					nSearchFiles++;
 					sizeSearchFiles += files.FileSize;
 					files.DBNextRow();
@@ -3430,7 +3430,7 @@ void CMainFrame::OnButtonSearchClick( wxCommandEvent& WXUNUSED(event) ) {
 	UpdateStatusBar( nSearchFiles, sizeSearchFiles, sizeSearchFiles );
 }
 
-int CMainFrame::AddRowToVirtualListControl( wxListCtrl* lctl, bool isFolder, wxString fileName, wxLongLong fileSize, wxString ext, wxDateTime dateTime, wxString physicalPath, long fileID, long virtualPathFileID, wxString fileDescription, long physicalFileID ) {
+int CMainFrame::AddRowToVirtualListControl( wxListCtrl* lctl, bool isFolder, wxString fileName, wxLongLong fileSize, wxString ext, wxDateTime dateTime, wxString physicalPath, int64_t fileID, int64_t virtualPathFileID, wxString fileDescription, int64_t physicalFileID ) {
 	wxString s;
 
 	CFilesAudioMetadata fam;
@@ -3470,7 +3470,7 @@ int CMainFrame::AddRowToVirtualListControl( wxListCtrl* lctl, bool isFolder, wxS
 	return i;
 }
 
-void CMainFrame::SearchVirtualFolder( long folderID, const wxString& wh ) {
+void CMainFrame::SearchVirtualFolder( int64_t folderID, const wxString& wh ) {
 
 	// searches the current folder
 	CVirtualFiles files;
@@ -3481,7 +3481,7 @@ void CMainFrame::SearchVirtualFolder( long folderID, const wxString& wh ) {
 		if( CAudioMetadata::IsAudioExtension(files.FileExt) ) {
 			foundAudioFiles = true;
 		}
-		AddRowToVirtualListControl( lctl, files.IsFolder(), files.FileName, files.FileSize, files.FileExt, files.DateTime, files.FullPhysicalPath, files.FileID, files.VirtualPathFileID.IsNull() ? 0 : (long) files.VirtualPathFileID, files.FileDescription, files.PhysicalFileID );
+		AddRowToVirtualListControl( lctl, files.IsFolder(), files.FileName, files.FileSize, files.FileExt, files.DateTime, files.FullPhysicalPath, files.FileID, files.VirtualPathFileID.IsNull() ? 0 : (int64_t) files.VirtualPathFileID, files.FileDescription, files.PhysicalFileID );
 		nSearchFiles++;
 		sizeSearchFiles += files.FileSize;
 		files.DBNextRow();
@@ -3499,7 +3499,7 @@ void CMainFrame::SearchVirtualFolder( long folderID, const wxString& wh ) {
 
 }
 
-void CMainFrame::SearchPhysicalFolder( long folderID, long volumeID, const wxString& wh ) {
+void CMainFrame::SearchPhysicalFolder( int64_t folderID, int64_t volumeID, const wxString& wh ) {
 
 	// searches the current folder
 	CFiles files;
@@ -3510,7 +3510,7 @@ void CMainFrame::SearchPhysicalFolder( long folderID, long volumeID, const wxStr
 		if( CAudioMetadata::IsAudioExtension(files.FileExt) ) {
 			foundAudioFiles = true;
 		}
-		AddRowToVirtualListControl( lctl, files.IsFolder(), files.FileName, files.FileSize, files.FileExt, files.DateTime, CPaths::GetFullPath(files.PathID), files.FileID, files.PathFileID.IsNull() ? 0 : (long) files.PathFileID, files.FileDescription, files.FileID );
+		AddRowToVirtualListControl( lctl, files.IsFolder(), files.FileName, files.FileSize, files.FileExt, files.DateTime, CPaths::GetFullPath(files.PathID), files.FileID, files.PathFileID.IsNull() ? 0 : (int64_t) files.PathFileID, files.FileDescription, files.FileID );
 		nSearchFiles++;
 		sizeSearchFiles += files.FileSize;
 		files.DBNextRow();
@@ -3546,7 +3546,7 @@ void CMainFrame::OnListControlItemActivated( wxListEvent& event )
     }
 
     // and here we handle folders
-	long pathFileID = itemData->GetPathFileID();
+	int64_t pathFileID = itemData->GetPathFileID();
 	if( pathFileID == 0 ) return;
 
 	wxTreeCtrl *tctl = NULL;
@@ -5055,7 +5055,7 @@ void CMainFrame::OnUpdateVolumeClick( wxCommandEvent& WXUNUSED(event) )
 	MyTreeItemData *itemData = (MyTreeItemData *) tctl->GetItemData(item);
 	if( itemData == NULL || !itemData->IsVolume() ) return;
 	wxString volumeName = itemData->GetDesc();
-	long volumeID = itemData->GetVolumeID();
+	int64_t volumeID = itemData->GetVolumeID();
 
 	CDialogUpdateVolume dialog( this );
 	dialog.SetCatalogAudioMetadata( m_CatalogAudioMetadata );
@@ -5455,8 +5455,8 @@ void CMainFrame::OpenFileInListView( const long index )
 	wxListCtrl* lctl = GetListControl();
 	MyListItemData *itemData = (MyListItemData *) lctl->GetItemData( index );
 
-    long fileID = itemData->GetPhysicalFileID();
-    long pathID = CFiles::GetPathID( fileID );
+    int64_t fileID = itemData->GetPhysicalFileID();
+    int64_t pathID = CFiles::GetPathID( fileID );
     wxString pathName = CPaths::GetFullPath( pathID );
     CPaths path( pathID );
     CVolumes vol( path.VolumeID );

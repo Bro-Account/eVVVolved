@@ -109,7 +109,7 @@ void AddFileToDBWindows( const WIN32_FIND_DATAW &ffd, wxString &path, CNullableL
 	}
 }
 
-void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxString path, long VolumeID, CNullableLong PathID, CNullableLong& FatherID, CFiles* PathFile ) {
+void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxString path, int64_t VolumeID, CNullableLong PathID, CNullableLong& FatherID, CFiles* PathFile ) {
 	bool doUpdate = (!PathID.IsNull());	// true if we must update the folder, false if we must catalog it
 
 	wxString winPath;	// path to be used for Windows-specific calls

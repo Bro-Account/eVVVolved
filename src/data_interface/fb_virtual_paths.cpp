@@ -139,18 +139,18 @@ void CVirtualPaths::FB_FetchRow(void) {
 		FB_st->Get( "PATH", stmp );
 		PathName = CUtils::DBstd2wx( stmp );
 		FB_st->Get("PATH_ID", tmp);
-		PathID = (long) tmp;
+		PathID = tmp;
 		if( FB_st->IsNull("FATHER_ID") )
 			FatherID.SetNull(true);
 		else {
 			FB_st->Get("FATHER_ID", tmp);
-			FatherID = (long) tmp;
+			FatherID = tmp;
 		}
 		if( FB_st->IsNull("PHYS_PATH_ID") )
 			PhysPathID.SetNull(true);
 		else {
 			FB_st->Get("PHYS_PATH_ID", tmp);
-			PhysPathID = (long) tmp;
+			PhysPathID = tmp;
 		}
 	}
 	else {
@@ -164,7 +164,7 @@ void CVirtualPaths::FB_FetchRow(void) {
 	}
 }
 
-void CVirtualPaths::FB_AppendPhysicalPath( long PhysicalPathID, long VirtualPathID ) {
+void CVirtualPaths::FB_AppendPhysicalPath( int64_t PhysicalPathID, int64_t VirtualPathID ) {
 	bool inTransaction;
 
 	CFirebirdDB* db = (CFirebirdDB*) CBaseDB::GetDatabase();
@@ -196,7 +196,7 @@ void CVirtualPaths::FB_AppendPhysicalPath( long PhysicalPathID, long VirtualPath
 }
 
 
-void CVirtualPaths::FB_AppendVolume( long VolumeID, long PhysicalPathID, long VirtualPathID ) {
+void CVirtualPaths::FB_AppendVolume( int64_t VolumeID, int64_t PhysicalPathID, int64_t VirtualPathID ) {
 	bool inTransaction;
 
 	CFirebirdDB* db = (CFirebirdDB*) CBaseDB::GetDatabase();
@@ -229,7 +229,7 @@ void CVirtualPaths::FB_AppendVolume( long VolumeID, long PhysicalPathID, long Vi
 }
 
 
-void CVirtualPaths::FB_Rename( long VirtualPathID, wxString newName ) {
+void CVirtualPaths::FB_Rename( int64_t VirtualPathID, wxString newName ) {
 	bool inTransaction;
 	int64_t tmp;
 
@@ -269,7 +269,7 @@ void CVirtualPaths::FB_Rename( long VirtualPathID, wxString newName ) {
 	}
 }
 
-void CVirtualPaths::FB_AddPhysicalFile( long PhysicalFileID, long VirtualPathID ) {
+void CVirtualPaths::FB_AddPhysicalFile( int64_t PhysicalFileID, int64_t VirtualPathID ) {
 	bool inTransaction;
 
 	CFirebirdDB* db = (CFirebirdDB*) CBaseDB::GetDatabase();
@@ -300,7 +300,7 @@ void CVirtualPaths::FB_AddPhysicalFile( long PhysicalFileID, long VirtualPathID 
 	}
 }
 
-wxString CVirtualPaths::FB_GetFullPath( long PathID )
+wxString CVirtualPaths::FB_GetFullPath( int64_t PathID )
 {
 	bool inTransaction;
 	std::string stmp, curPath;
@@ -326,7 +326,7 @@ wxString CVirtualPaths::FB_GetFullPath( long PathID )
 		// recursion in the father folder
 		int64_t tmp;
 		st->Get( "FATHER_ID", tmp );
-		long fatherID = (long) tmp;
+		int64_t fatherID = tmp;
 		wxstmp = FB_GetFullPath( fatherID );
 		retVal = wxstmp + wxString(wxFileName::GetPathSeparator()) + CUtils::DBstd2wx(curPath);
 	}

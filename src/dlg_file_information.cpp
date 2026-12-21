@@ -336,8 +336,8 @@ void CFileInformationDialog::ShowFileData()
 
 	AddLCRow( wxEmptyString, wxEmptyString );
 
-	long id;
-	std::vector<long> idList = CVirtualFiles::ListVirtualPathIDs( m_ItemData->GetPhysicalFileID() );
+	int64_t id;
+	std::vector<int64_t> idList = CVirtualFiles::ListVirtualPathIDs( m_ItemData->GetPhysicalFileID() );
 	for( size_t k = 0; k < idList.size(); k++ ) {
 		id = idList[k];;
 		AddLCRow( _("Virtual path"), CVirtualPaths::GetFullPath(id) );
@@ -365,8 +365,8 @@ void CFileInformationDialog::ShowFolderData()
 
 	    AddLCRow( wxEmptyString, wxEmptyString );
 
-	    long id;
-	    std::vector<long> idList = CVirtualFiles::ListVirtualPathIDs( m_ItemData->GetPhysicalFileID() );
+	    int64_t id;
+	    std::vector<int64_t> idList = CVirtualFiles::ListVirtualPathIDs( m_ItemData->GetPhysicalFileID() );
 	    for( size_t k = 0; k < idList.size(); k++ ) {
 		    id = idList[k];;
 		    AddLCRow( _("Virtual path"), CVirtualPaths::GetFullPath(id) );
@@ -429,8 +429,8 @@ void CFileInformationDialog::ShowFolderData()
 
 	        AddLCRow( wxEmptyString, wxEmptyString );
 
-	        long id;
-	        std::vector<long> idList = CVirtualFiles::ListVirtualPathIDs( file.FileID );
+	        int64_t id;
+	        std::vector<int64_t> idList = CVirtualFiles::ListVirtualPathIDs( file.FileID );
 	        for( size_t k = 0; k < idList.size(); k++ ) {
 		        id = idList[k];;
 		        AddLCRow( _("Virtual path"), CVirtualPaths::GetFullPath(id) );

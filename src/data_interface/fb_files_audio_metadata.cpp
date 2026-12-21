@@ -34,7 +34,7 @@ wxString CFilesAudioMetadata::String2SQL( wxString s ) {
 	return retVal;
 }
 
-wxString CFilesAudioMetadata::Long2SQL( long num ) {
+wxString CFilesAudioMetadata::Long2SQL( int64_t num ) {
 	wxString retVal;
 	if( num == 0 ) 
 		retVal = wxT("NULL");
@@ -90,7 +90,7 @@ void CFilesAudioMetadata::FB_FetchRow(void) {
 		// fetches a record
 		eof = false;
 		FB_st->Get("FILE_ID", tmp);
-		FileID = (long) tmp;
+		FileID = tmp;
 		Artist = wxEmptyString;
 		Album = wxEmptyString;
 		Title = wxEmptyString;

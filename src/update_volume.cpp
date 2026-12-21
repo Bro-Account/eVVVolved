@@ -335,7 +335,7 @@ void CDialogUpdateVolume::OnClose( wxCloseEvent& event ) {
 	event.Skip();
 }
 
-void CDialogUpdateVolume::SetVolumeData(const wxString &volumeName, long volumeID, const wxString &volumePath) {
+void CDialogUpdateVolume::SetVolumeData(const wxString &volumeName, int64_t volumeID, const wxString &volumePath) {
 	m_VolumeID = volumeID;
 	m_VolumeNameStatic->SetLabel( volumeName );
     m_VolumePath->SetValue( volumePath );

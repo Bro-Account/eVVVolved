@@ -30,7 +30,7 @@ CVirtualFiles::~CVirtualFiles(void) {
 
 // NOTE: this function MUST ask files ordered by "FILES.FILE_NAME, VIRTUAL_FILES.VIRTUAL_PATH_FILE_ID DESC" because when loading data in the list control
 // the program will remove some duplicate folders.
-void CVirtualFiles::DBStartQueryListFiles( long PathID ) {
+void CVirtualFiles::DBStartQueryListFiles( int64_t PathID ) {
 	wxString sql = wxT("select virtual_files.file_id, virtual_files.virtual_path_id, virtual_files.physical_file_id, virtual_files.virtual_path_file_id, files.file_name, files.file_size, files.file_ext, files.file_datetime, files.path_id, files.path_file_id, files.file_description ");
     sql += wxT("from virtual_files inner join files ");
 	sql += wxT("on virtual_files.physical_file_id = files.file_id ");
@@ -39,7 +39,7 @@ void CVirtualFiles::DBStartQueryListFiles( long PathID ) {
 	DBStartMultiRowQuery( sql, true );
 }
 
-void CVirtualFiles::DBStartSearchFolderFilesSQL( long folderID, const wxString& wh )
+void CVirtualFiles::DBStartSearchFolderFilesSQL( int64_t folderID, const wxString& wh )
 {
 	wxString sql;
 	sql = wxT("SELECT * FROM VIRTUAL_FILES INNER JOIN FILES ON VIRTUAL_FILES.PHYSICAL_FILE_ID = FILES.FILE_ID WHERE VIRTUAL_FILES.VIRTUAL_PATH_ID = ") + CUtils::long2string(folderID) + wxT(" AND ") + wh;
@@ -47,7 +47,7 @@ void CVirtualFiles::DBStartSearchFolderFilesSQL( long folderID, const wxString& 
 	DBStartMultiRowQuery( sql, true );
 }
 
-std::vector<wxString> CVirtualFiles::ListFolderExtensions( long PathID )
+std::vector<wxString> CVirtualFiles::ListFolderExtensions( int64_t PathID )
 {
 	std::vector<wxString> retVal;
 	switch( DatabaseType ) {
@@ -58,9 +58,9 @@ std::vector<wxString> CVirtualFiles::ListFolderExtensions( long PathID )
 	return retVal;
 }
 
-std::vector<long> CVirtualFiles::ListVirtualPathIDs( long FileID )
+std::vector<int64_t> CVirtualFiles::ListVirtualPathIDs( int64_t FileID )
 {
-	std::vector<long> retVal;
+	std::vector<int64_t> retVal;
 	switch( DatabaseType ) {
 		case dbtFirebird:
 			retVal = FB_ListVirtualPathIDs( FileID );

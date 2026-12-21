@@ -56,7 +56,7 @@ static void CheckEqual( const wxString& actual, const wxString& expected, const 
 	}
 }
 
-static void CheckLong( long actual, long expected, const wxString& what )
+static void CheckLong( int64_t actual, int64_t expected, const wxString& what )
 {
 	if( actual != expected ) {
 		std::cerr << "FAIL: " << what.utf8_str() << ": got " << actual
@@ -186,6 +186,30 @@ int main( int argc, char** argv )
 			f.PathFileID.SetNull( true );
 			f.DbInsert();
 		}
+
+		// IDs beyond 2^31: they must survive the insert, the read-back and the
+		// stored procedures, not just the IBPP bind
+		const int64_t bigPathID = 3000000000LL;
+		const int64_t bigFileID = 3000000001LL;
+		{
+			CPaths p;
+			p.PathID = bigPathID;
+			p.PathName = wxT("big");
+			p.VolumeID = volumeID;
+			p.FatherID = rootD;   // separate subtree: keeps the size checks above simple
+			p.DbInsert();
+		}
+		{
+			CFiles f;
+			f.FileID = bigFileID;
+			f.FileName = wxT("bigfile");
+			f.FileExt = wxT("bin");
+			f.FileSize = 50;
+			f.DateTime = wxDateTime( 2, wxDateTime::Jan, 2026 );
+			f.PathID = bigPathID;
+			f.PathFileID.SetNull( true );
+			f.DbInsert();
+		}
 		db->TransactionCommit();
 
 		// read the records back through the same classes the app uses
@@ -215,14 +239,22 @@ int main( int argc, char** argv )
 		Check( size.GetValue() == 600, wxT("recursive size of the root") );
 
 		// direct subfolder beta: 200 + 300 bytes
-		std::map<long, wxLongLong> sizes;
+		std::map<int64_t, wxLongLong> sizes;
 		CPaths::GetChildrenFullSizes( rootA, sizes );
-		CheckLong( (long) sizes.size(), 1, wxT("one direct child of the root") );
+		CheckLong( (int64_t) sizes.size(), 1, wxT("one direct child of the root") );
 		if( sizes.size() == 1 ) {
 			CheckLong( sizes.begin()->first, childAB, wxT("direct child id") );
 			Check( sizes.begin()->second.GetValue() == 500, wxT("direct child size") );
 		}
 		Check( rootD != 0, wxT("second root path inserted") );
+
+		// a path beyond 2^31 is stored and queried as a 64-bit ID
+		CPaths bigRead( bigPathID );
+		CheckEqual( bigRead.PathName, wxT("big"), wxT("big path id round-trip") );
+		CheckEqual( CPaths::GetFullPath( bigPathID ),
+		            wxT("Test volume") + sep + wxT("big"),
+		            wxT("full path of the big id") );
+		CheckLong( CFiles::GetPathID( bigFileID ), bigPathID, wxT("big file id round-trip") );
 
 		exitCode = ( g_Failures == 0 ) ? 0 : 1;
 	}

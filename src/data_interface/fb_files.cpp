@@ -115,7 +115,7 @@ void CFiles::FB_FetchRow(void) {
 		// fetches a record
 		eof = false;
 		FB_st->Get("FILE_ID", tmp);
-		FileID = (long) tmp;
+		FileID = tmp;
 		FB_st->Get( "FILE_NAME", stmp );
 		FileName = CUtils::DBstd2wx( stmp );
 		FB_st->Get( "FILE_EXT", stmp );
@@ -132,13 +132,13 @@ void CFiles::FB_FetchRow(void) {
 			PathFileID.SetNull(true);
 		else {
 			FB_st->Get("PATH_FILE_ID", tmp);
-			PathFileID = (long) tmp;
+			PathFileID = tmp;
 		}
 		if( FB_st->IsNull("PATH_ID") )
 			PathID.SetNull(true);
 		else {
 			FB_st->Get("PATH_ID", tmp);
-			PathID = (long) tmp;
+			PathID = tmp;
 		}
 		if( FB_st->IsNull("FILE_DESCRIPTION") ) {
 			FileDescription = wxEmptyString;
@@ -161,7 +161,7 @@ void CFiles::FB_FetchRow(void) {
 }
 
 
-void CFiles::FB_UpdateDescription( long FileID, const wxString& descr ) {
+void CFiles::FB_UpdateDescription( int64_t FileID, const wxString& descr ) {
 	wxString sql;
 
 	sql = wxT("UPDATE FILES SET FILE_DESCRIPTION = ");
@@ -170,7 +170,7 @@ void CFiles::FB_UpdateDescription( long FileID, const wxString& descr ) {
 	FB_ExecuteQueryNoReturn( sql );
 }
 
-void CFiles::FB_UpdateDateSize( long FileID, const wxDateTime& fdt, const wxLongLong& fs ) {
+void CFiles::FB_UpdateDateSize( int64_t FileID, const wxDateTime& fdt, const wxLongLong& fs ) {
 	wxString sql;
 
     sql = wxT("UPDATE FILES SET ");
@@ -182,7 +182,7 @@ void CFiles::FB_UpdateDateSize( long FileID, const wxDateTime& fdt, const wxLong
 	FB_ExecuteQueryNoReturn( sql );
 }
 
-std::vector<wxString> CFiles::FB_ListFolderExtensions( long PathID )
+std::vector<wxString> CFiles::FB_ListFolderExtensions( int64_t PathID )
 {
 	wxString sql;
 	bool transAlreadyStarted;
@@ -213,7 +213,7 @@ std::vector<wxString> CFiles::FB_ListFolderExtensions( long PathID )
 	return extList;
 }
 
-long CFiles::FB_GetPathID( long FileID )
+int64_t CFiles::FB_GetPathID( int64_t FileID )
 {
 	wxString sql;
 	bool transAlreadyStarted;
@@ -228,11 +228,11 @@ long CFiles::FB_GetPathID( long FileID )
 	st->Execute( CUtils::DBwx2std(sql) );
 
 	int64_t tmp = 0;
-	long retVal = -1;
+	int64_t retVal = -1;
 	// PATH_ID is NULL for virtual-folder rows: keep -1 instead of a stale value
 	if( st->Fetch() && !st->IsNull( "PATH_ID" ) ) {
 		st->Get( "PATH_ID", tmp );
-		retVal = (long) tmp;
+		retVal = tmp;
 	}
 	if( !transAlreadyStarted ) {
 		CFirebirdDB* db = (CFirebirdDB*) CBaseDB::GetDatabase();

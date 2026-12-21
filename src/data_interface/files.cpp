@@ -33,13 +33,13 @@ CFiles::CFiles(void) {
 CFiles::~CFiles(void) {
 }
 
-void CFiles::DBStartQueryListFiles( long PathID ) {
+void CFiles::DBStartQueryListFiles( int64_t PathID ) {
 	QueryAudioMetadata = false;
 	wxString sql = wxT("SELECT * FROM FILES WHERE PATH_ID = ") + CUtils::long2string(PathID) + wxT(" ORDER BY FILE_NAME");
 	DBStartMultiRowQuery( sql, true );
 }
 
-void CFiles::DBStartQueryListFilesForUpdate( long PathID ) {
+void CFiles::DBStartQueryListFilesForUpdate( int64_t PathID ) {
 	QueryAudioMetadata = true;
 	wxString sql = wxT("SELECT F.*, M.FILE_ID AS AUDIO_METADATA_FILE_ID FROM FILES F LEFT JOIN FILES_AUDIO_METADATA M ON M.FILE_ID = F.FILE_ID WHERE F.PATH_ID = ") +
 		CUtils::long2string(PathID) + wxT(" ORDER BY F.FILE_NAME");
@@ -62,7 +62,7 @@ void CFiles::DBStartSearchVolumeFilesSQL( CNullableLong volumeID, const wxString
 	DBStartMultiRowQuery( sql, true );
 }
 
-void CFiles::DBStartSearchFolderFilesSQL( long folderID, const wxString& wh  )
+void CFiles::DBStartSearchFolderFilesSQL( int64_t folderID, const wxString& wh  )
 {
 	QueryAudioMetadata = false;
 	wxString sql;
@@ -72,7 +72,7 @@ void CFiles::DBStartSearchFolderFilesSQL( long folderID, const wxString& wh  )
 	DBStartMultiRowQuery( sql, true );
 }
 
-void CFiles::UpdateDescription( long FileID, const wxString& descr ) {
+void CFiles::UpdateDescription( int64_t FileID, const wxString& descr ) {
 
 	CBaseDB::GetDatabase()->EnsureWritable();
 	switch( DatabaseType ) {
@@ -82,7 +82,7 @@ void CFiles::UpdateDescription( long FileID, const wxString& descr ) {
 	}
 }
 
-void CFiles::UpdateDateSize( long FileID, const wxDateTime& fdt, const wxLongLong& fs ) {
+void CFiles::UpdateDateSize( int64_t FileID, const wxDateTime& fdt, const wxLongLong& fs ) {
 
 	CBaseDB::GetDatabase()->EnsureWritable();
 	switch( DatabaseType ) {
@@ -92,7 +92,7 @@ void CFiles::UpdateDateSize( long FileID, const wxDateTime& fdt, const wxLongLon
 	}
 }
 
-std::vector<wxString> CFiles::ListFolderExtensions( long PathID )
+std::vector<wxString> CFiles::ListFolderExtensions( int64_t PathID )
 {
 	std::vector<wxString> retVal;
 	switch( DatabaseType ) {
@@ -103,9 +103,9 @@ std::vector<wxString> CFiles::ListFolderExtensions( long PathID )
 	return retVal;
 }
 
-long CFiles::GetPathID( long FileID )
+int64_t CFiles::GetPathID( int64_t FileID )
 {
-	long retVal = -1;
+	int64_t retVal = -1;
 	switch( DatabaseType ) {
 		case dbtFirebird:
 			retVal = FB_GetPathID( FileID );

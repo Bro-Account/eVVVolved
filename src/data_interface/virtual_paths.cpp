@@ -41,7 +41,7 @@ void CVirtualPaths::DBStartQueryListPaths( CNullableLong FathID ) {
 	DBStartMultiRowQuery( sql, true );
 }
 
-void CVirtualPaths::AppendPhysicalPath( long PhysicalPathID, long VirtualPathID ) {
+void CVirtualPaths::AppendPhysicalPath( int64_t PhysicalPathID, int64_t VirtualPathID ) {
 	CBaseDB::GetDatabase()->EnsureWritable();
 	switch( DatabaseType ) {
 		case dbtFirebird:
@@ -51,7 +51,7 @@ void CVirtualPaths::AppendPhysicalPath( long PhysicalPathID, long VirtualPathID 
 }
 
 
-void CVirtualPaths::AppendVolume( long VolumeID, long PhysicalPathID, long VirtualPathID ) {
+void CVirtualPaths::AppendVolume( int64_t VolumeID, int64_t PhysicalPathID, int64_t VirtualPathID ) {
 	CBaseDB::GetDatabase()->EnsureWritable();
 	switch( DatabaseType ) {
 		case dbtFirebird:
@@ -60,7 +60,7 @@ void CVirtualPaths::AppendVolume( long VolumeID, long PhysicalPathID, long Virtu
 	}
 }
 
-void CVirtualPaths::Rename( long VirtualPathID, wxString newName ) {
+void CVirtualPaths::Rename( int64_t VirtualPathID, wxString newName ) {
 	CBaseDB::GetDatabase()->EnsureWritable();
 	switch( DatabaseType ) {
 		case dbtFirebird:
@@ -69,7 +69,7 @@ void CVirtualPaths::Rename( long VirtualPathID, wxString newName ) {
 	}
 }
 
-void CVirtualPaths::AddPhysicalFile( long PhysicalFileID, long VirtualPathID ) {
+void CVirtualPaths::AddPhysicalFile( int64_t PhysicalFileID, int64_t VirtualPathID ) {
 	CBaseDB::GetDatabase()->EnsureWritable();
 	switch( DatabaseType ) {
 		case dbtFirebird:
@@ -78,7 +78,7 @@ void CVirtualPaths::AddPhysicalFile( long PhysicalFileID, long VirtualPathID ) {
 	}
 }
 
-wxString CVirtualPaths::GetFullPath( long PathID ) {
+wxString CVirtualPaths::GetFullPath( int64_t PathID ) {
 	wxString retVal = wxEmptyString;
 
 	switch( DatabaseType ) {

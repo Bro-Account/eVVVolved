@@ -36,7 +36,7 @@ class MyListItemData {
 
 public:
 
-	MyListItemData( long physicalFileID, long virtualFileID, long pathFileID, const wxString& name, const wxString& ext, wxLongLong size, wxDateTime dateTime, bool isFolder, const wxString& fullPhysicalPath = wxEmptyString, const wxString& objectDescription = wxEmptyString ) :
+	MyListItemData( int64_t physicalFileID, int64_t virtualFileID, int64_t pathFileID, const wxString& name, const wxString& ext, wxLongLong size, wxDateTime dateTime, bool isFolder, const wxString& fullPhysicalPath = wxEmptyString, const wxString& objectDescription = wxEmptyString ) :
 	                m_PhysicalFileID(physicalFileID), m_VirtualFileID(virtualFileID), m_PathFileID(pathFileID), m_name(name), m_ext(ext), m_size(size), m_dateTime(dateTime), m_isFolder(isFolder), m_fullPhysicalPath(fullPhysicalPath), m_objectDescription(objectDescription) {
 
 		m_artist = wxEmptyString;
@@ -72,10 +72,10 @@ public:
 	wxDateTime GetDateTime() { return m_dateTime; }
 	bool IsFolder() { return m_isFolder; }
 	const wxString& GetFullPhysicalPath() const { return m_fullPhysicalPath; }
-	long GetPathFileID() { return m_PathFileID; }
-//	long GetFileID() { return m_FileID; }
-	long GetPhysicalFileID() { return m_PhysicalFileID; }
-	long GetVirtualFileID() { return m_VirtualFileID; }
+	int64_t GetPathFileID() { return m_PathFileID; }
+//	int64_t GetFileID() { return m_FileID; }
+	int64_t GetPhysicalFileID() { return m_PhysicalFileID; }
+	int64_t GetVirtualFileID() { return m_VirtualFileID; }
 	const wxString GetObjectDescription() const { return m_objectDescription; }
 	void SetObjectDescription( const wxString& ObjDescr ) { m_objectDescription = ObjDescr; }
 
@@ -109,14 +109,14 @@ private:
 	// if this is a file the variable is == 0
 	// if this is a folder it contains the primary key of the 
 	// corresponding row in the PATHS or VIRTUAL_PATHS table
-	long m_PathFileID;
+	int64_t m_PathFileID;
 
-//	long m_FileID;	// primary key of the database row
+//	int64_t m_FileID;	// primary key of the database row
 	// primary key in the physical files table
-	long m_PhysicalFileID;
+	int64_t m_PhysicalFileID;
 	// primary key in the virtual files table
 	// only for virtual files, set to -1 for physical files
-	long m_VirtualFileID;
+	int64_t m_VirtualFileID;
 
 };
 

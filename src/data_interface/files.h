@@ -50,11 +50,11 @@ public:
 	// methods -----------------------------------
 
 	// starts a multirow query that returns all the files from a given PathID
-	void DBStartQueryListFiles( long PathID );
+	void DBStartQueryListFiles( int64_t PathID );
 
 	// same as above, also reports whether each file has an audio metadata row.
 	// Used by volume updates so the check costs no extra query per folder.
-	void DBStartQueryListFilesForUpdate( long PathID );
+	void DBStartQueryListFilesForUpdate( int64_t PathID );
 
 	// true if this row represents a folder
 	bool IsFolder(void) { return (!PathFileID.IsNull() || PathID.IsNull()); }
@@ -70,23 +70,23 @@ public:
 	void DBStartSearchVolumeFilesSQL( CNullableLong volumeID, const wxString& wh );
 
 	// searches all the files in a folder and its subfolders
-//	void DBStartSearchFolderFiles( wxString fileName, bool useFileNameWildcards, wxString ext, wxString description, bool useDescriptionWildcards, long folderID );
+//	void DBStartSearchFolderFiles( wxString fileName, bool useFileNameWildcards, wxString ext, wxString description, bool useDescriptionWildcards, int64_t folderID );
 
 	// searches all the files in a folder and its subfolders
 	// receives as a parameter the WHERE clause used to select only some rows
-	void DBStartSearchFolderFilesSQL( long folderID, const wxString& wh  );
+	void DBStartSearchFolderFilesSQL( int64_t folderID, const wxString& wh  );
 
 	// updates the decription
-	static void UpdateDescription( long FileID, const wxString& descr );
+	static void UpdateDescription( int64_t FileID, const wxString& descr );
 
 	// updates file date and size
-	static void UpdateDateSize( long FileID, const wxDateTime& fdt, const wxLongLong& fs );
+	static void UpdateDateSize( int64_t FileID, const wxDateTime& fdt, const wxLongLong& fs );
 
 	// return the ID of the path containing the file
-	static long GetPathID( long FileID );
+	static int64_t GetPathID( int64_t FileID );
 
 	// return a vector containing all the extensions found in a folder
-	static std::vector<wxString> ListFolderExtensions( long PathID );
+	static std::vector<wxString> ListFolderExtensions( int64_t PathID );
 
 protected:
 
@@ -99,10 +99,10 @@ protected:
 	void FB_DbDelete(void);
 	void FB_FetchRow(void);
 
-	static void FB_UpdateDescription( long FileID, const wxString& descr );
-	static void FB_UpdateDateSize( long FileID, const wxDateTime& fdt, const wxLongLong& fs );
-	static long FB_GetPathID( long FileID );
-	static std::vector<wxString> FB_ListFolderExtensions( long PathID );
+	static void FB_UpdateDescription( int64_t FileID, const wxString& descr );
+	static void FB_UpdateDateSize( int64_t FileID, const wxDateTime& fdt, const wxLongLong& fs );
+	static int64_t FB_GetPathID( int64_t FileID );
+	static std::vector<wxString> FB_ListFolderExtensions( int64_t PathID );
 };
 
 

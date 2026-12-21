@@ -72,11 +72,11 @@ void CVirtualFiles::FB_FetchRow(void) {
 		// fetches a record
 		eof = false;
 		FB_st->Get("FILE_ID", tmp);
-		FileID = (long) tmp;
+		FileID = tmp;
 		FB_st->Get("VIRTUAL_PATH_ID", tmp);
-		VirtualPathID = (long) tmp;
+		VirtualPathID = tmp;
 		FB_st->Get("PHYSICAL_FILE_ID", tmp);
-		PhysicalFileID = (long) tmp;
+		PhysicalFileID = tmp;
 
 		FB_st->Get( "FILE_NAME", stmp );
 		FileName = CUtils::DBstd2wx( stmp );
@@ -94,19 +94,19 @@ void CVirtualFiles::FB_FetchRow(void) {
 			VirtualPathFileID.SetNull(true);
 		else {
 			FB_st->Get("VIRTUAL_PATH_FILE_ID", tmp);
-			VirtualPathFileID = (long) tmp;
+			VirtualPathFileID = tmp;
 		}
 		if( FB_st->IsNull("PATH_FILE_ID") )
 			PathFileID.SetNull(true);
 		else {
 			FB_st->Get("PATH_FILE_ID", tmp);
-			PathFileID = (long) tmp;
+			PathFileID = tmp;
 		}
 		if( FB_st->IsNull("PATH_ID") )
 			PhysicalPathID.SetNull(true);
 		else {
 			FB_st->Get("PATH_ID", tmp);
-			PhysicalPathID = (long) tmp;
+			PhysicalPathID = tmp;
 		}
 		if( FB_st->IsNull("FILE_DESCRIPTION") ) {
 			FileDescription = wxEmptyString;
@@ -133,7 +133,7 @@ void CVirtualFiles::FB_FetchRow(void) {
 	}
 }
 
-std::vector<wxString> CVirtualFiles::FB_ListFolderExtensions( long PathID )
+std::vector<wxString> CVirtualFiles::FB_ListFolderExtensions( int64_t PathID )
 {
 	wxString sql;
 	bool transAlreadyStarted;
@@ -167,7 +167,7 @@ std::vector<wxString> CVirtualFiles::FB_ListFolderExtensions( long PathID )
 	return extList;
 }
 
-std::vector<long> CVirtualFiles::FB_ListVirtualPathIDs( long FileID )
+std::vector<int64_t> CVirtualFiles::FB_ListVirtualPathIDs( int64_t FileID )
 {
 	wxString sql;
 	bool transAlreadyStarted;
@@ -182,10 +182,10 @@ std::vector<long> CVirtualFiles::FB_ListVirtualPathIDs( long FileID )
 	st->Execute( CUtils::DBwx2std(sql) );
 
 	int64_t tmp;
-	std::vector<long> list;
+	std::vector<int64_t> list;
 	while( st->Fetch() ) {
 		st->Get( "VIRTUAL_PATH_ID", tmp );
-		list.push_back( (long) tmp );
+		list.push_back( tmp );
 	}
 
 	if( !transAlreadyStarted ) {

@@ -45,7 +45,7 @@ public:
 	void CatalogVolume( wxString volumePath, wxString volumeName );
 
 	// update a volume already in the database, adding new files and so on...
-	void UpdateVolume( wxString volumePath, long volumeID );
+	void UpdateVolume( wxString volumePath, int64_t volumeID );
 
 private:
 
@@ -56,7 +56,7 @@ private:
 		CFileData() { IsStillThere = false; HasAudioMetadata = false; }
 		
 //		wxString FileName;
-		long FileID;
+		int64_t FileID;
 		CNullableLong PathFileID;
 		wxDateTime DateTime;
 		wxLongLong FileSize;
@@ -71,16 +71,16 @@ private:
 	// calls itself for each subfolder
 	// PathFile contains the data of the file that will store data about the current folder (if not NULL)
 	//   each instance of this method will add the ID of the path and it will save it in the database
-//	void CatalogSingleFolder( CBaseDB* db, wxString path, long VolumeID, CNullableLong& FatherID, CFiles* PathFile  );
+//	void CatalogSingleFolder( CBaseDB* db, wxString path, int64_t VolumeID, CNullableLong& FatherID, CFiles* PathFile  );
 
-	void CatalogUpdateSingleFolder( CBaseDB* db, wxString path, long VolumeID, CNullableLong PathID, CNullableLong& FatherID, CFiles* PathFile  );
+	void CatalogUpdateSingleFolder( CBaseDB* db, wxString path, int64_t VolumeID, CNullableLong PathID, CNullableLong& FatherID, CFiles* PathFile  );
 
 	// add a file to the database
 	void AddFileToDB( wxString &path, wxString &fileName, CNullableLong &PathID );
 
 	// add a folder to the database
 	// called by CatalogSingleFolder(), calls again CatalogSingleFolder() recursively
-	void AddFolderToDB( wxString &path, wxString &fileName, CNullableLong &PathID, CBaseDB* db, long VolumeID );
+	void AddFolderToDB( wxString &path, wxString &fileName, CNullableLong &PathID, CBaseDB* db, int64_t VolumeID );
 
 #ifdef __WXMSW__
 	// Windows-specific version because the standard one was rather slow
@@ -89,20 +89,20 @@ private:
 	// if PathID is null catalog the folder, otherwise update it
 	// PathID: the ID of the current folder if we must update it
 	// FatherID: the ID of the folder that contains the current folder
-	void CatalogUpdateSingleFolderWindows( CBaseDB* db, wxString path, long VolumeID, CNullableLong PathID, CNullableLong& FatherID, CFiles* PathFile  );
+	void CatalogUpdateSingleFolderWindows( CBaseDB* db, wxString path, int64_t VolumeID, CNullableLong PathID, CNullableLong& FatherID, CFiles* PathFile  );
 #endif
 
 	// add the PATH row in the database
 	// returns the ID if the added row
-	long WritePathRow( wxString path, long VolumeID, CNullableLong& FatherID );
+	int64_t WritePathRow( wxString path, int64_t VolumeID, CNullableLong& FatherID );
 
 	// store the files or folders already presnt in the database into a map object
-	void ReadFolderFilesFromDB( map<wxString, CFileData> &m, long pathID );
+	void ReadFolderFilesFromDB( map<wxString, CFileData> &m, int64_t pathID );
 
 	// backfills missing audio metadata, or refreshes it when the file changed.
 	// Returns true when a metadata row was inserted or deleted.
 	bool UpdateAudioMetadata( const wxString& fullPath, const wxString& fileExt,
-		long fileID, bool hasMetadata, bool fileChanged );
+		int64_t fileID, bool hasMetadata, bool fileChanged );
 
 	// pointer to the static text that will be updated to give some feedback to the user
 	// it can be NULL

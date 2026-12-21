@@ -34,14 +34,14 @@ class CVolumes : public CBaseRec
 {
 public:
 	CVolumes(void);
-	CVolumes( long volumeID );	// creates an object reading the database with the supplied primary key
+	CVolumes( int64_t volumeID );	// creates an object reading the database with the supplied primary key
 	~CVolumes(void);
 
 	// returns true if this->VolumeName is already present in the database
 	bool NameExists(void);
 	
 	// return the ID of the volume with this->VolumeName, or -1 if the volume name is not found
-	long GetIDFromName();
+	int64_t GetIDFromName();
 
 	// data members ----------------------------
 	wxString VolumeName;

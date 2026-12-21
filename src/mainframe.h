@@ -569,11 +569,11 @@ private:
 	// loads a volume and its folders in the tree control
 	void LoadVolumeInTreeControl( CVolumes vol, wxTreeCtrl* tctl, wxTreeItemId rootID);
 	// loads a folder in the tree control, adding its subfolder to be able to show the "+" near folders with subfolders
-	void LoadFolderInTreeControl( long VolumeID, wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, long fatherID);
+	void LoadFolderInTreeControl( int64_t VolumeID, wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, int64_t fatherID);
 
 	// fills the virtual tree control
 	void LoadVirtualTreeControl(void);
-	void LoadVirtualFolderInTreeControl( wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, long fatherID);
+	void LoadVirtualFolderInTreeControl( wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, int64_t fatherID);
 
 	// create the headers for the list control in report mode
 	void CreateListControlHeaders(void);
@@ -628,16 +628,16 @@ private:
 	void UpdateAppearanceButton(void);
 
 	// searches a physical folder for files, appends them to the list control, then recursion
-	void SearchPhysicalFolder( long folderID, long volumeID, const wxString& wh );
+	void SearchPhysicalFolder( int64_t folderID, int64_t volumeID, const wxString& wh );
 
 	// searches a virtual folder for files, appends them to the list control, then recursion
-	void SearchVirtualFolder( long folderID, const wxString& wh );
+	void SearchVirtualFolder( int64_t folderID, const wxString& wh );
 
 	// adds a row to the listview in Virtual or Search mode
 	// return the index position of the newly inserted row
 	// fileID contains the primary key of the current row: it may be the physical or virtual file id, depnding on the current view
 	// physicalFileID is always the ID od the FILES table
-	int AddRowToVirtualListControl( wxListCtrl* lctl, bool isFolder, wxString fileName, wxLongLong fileSize, wxString ext, wxDateTime dateTime, wxString physicalPath, long fileID, long virtualPathFileID, wxString fileDescription, long physicalFileID );
+	int AddRowToVirtualListControl( wxListCtrl* lctl, bool isFolder, wxString fileName, wxLongLong fileSize, wxString ext, wxDateTime dateTime, wxString physicalPath, int64_t fileID, int64_t virtualPathFileID, wxString fileDescription, int64_t physicalFileID );
 
 	// updates the content of the status bar: it does not use the first element because it is used by the menu/toolbar
 	// when objects are selected it shows the selection instead of the whole list

@@ -27,7 +27,7 @@ CPaths::CPaths(void) {
 	PathDescription = wxEmptyString;
 }
 
-CPaths::CPaths( long pathID ) {
+CPaths::CPaths( int64_t pathID ) {
 	DBStartMultiRowQuery( wxT("SELECT * FROM PATHS WHERE PATH_ID = ") + CUtils::long2string(pathID), true );
 	while( !IsEOF() ) {
 		// this query should return only one row
@@ -40,7 +40,7 @@ CPaths::~CPaths(void) {
 }
 
 
-void CPaths::DBStartQueryListPaths( long VolID, CNullableLong FathID ) {
+void CPaths::DBStartQueryListPaths( int64_t VolID, CNullableLong FathID ) {
 	wxString sql;
 
 	if( FathID.IsNull() )
@@ -52,7 +52,7 @@ void CPaths::DBStartQueryListPaths( long VolID, CNullableLong FathID ) {
 }
 
 
-wxString CPaths::GetFullPath( long PathID ) {
+wxString CPaths::GetFullPath( int64_t PathID ) {
 	wxString retVal = wxEmptyString;
 
 	switch( DatabaseType ) {
@@ -64,7 +64,7 @@ wxString CPaths::GetFullPath( long PathID ) {
 	return retVal;
 }
 
-void CPaths::UpdateDescription( long PathID, const wxString& descr ) {
+void CPaths::UpdateDescription( int64_t PathID, const wxString& descr ) {
 
 	CBaseDB::GetDatabase()->EnsureWritable();
 	switch( DatabaseType ) {
@@ -74,7 +74,7 @@ void CPaths::UpdateDescription( long PathID, const wxString& descr ) {
 	}
 }
 
-wxLongLong CPaths::GetFullSize( long PathID, long* nFiles, long* nFolders ) {
+wxLongLong CPaths::GetFullSize( int64_t PathID, long* nFiles, long* nFolders ) {
 	wxLongLong retVal = 0;
 
 	switch( DatabaseType ) {
@@ -86,7 +86,7 @@ wxLongLong CPaths::GetFullSize( long PathID, long* nFiles, long* nFolders ) {
 	return retVal;
 }
 
-void CPaths::GetChildrenFullSizes( long FatherID, std::map<long, wxLongLong>& sizes ) {
+void CPaths::GetChildrenFullSizes( int64_t FatherID, std::map<int64_t, wxLongLong>& sizes ) {
 	switch( DatabaseType ) {
 		case dbtFirebird:
 			FB_GetChildrenFullSizes( FatherID, sizes );

@@ -31,15 +31,15 @@
 class MyTreeItemData : public wxTreeItemData {
 public:
 	// constructor used for physical folders tree
-	MyTreeItemData( const wxString& desc, long VolumeID, long PathID, bool IsVolume, wxString ObjectDescription, const wxString PhysicalPath = "", const wxDateTime &CatalogDate = wxInvalidDateTime, const wxDateTime &LastUpdateDate = wxInvalidDateTime ) : 
+	MyTreeItemData( const wxString& desc, int64_t VolumeID, int64_t PathID, bool IsVolume, wxString ObjectDescription, const wxString PhysicalPath = "", const wxDateTime &CatalogDate = wxInvalidDateTime, const wxDateTime &LastUpdateDate = wxInvalidDateTime ) : 
 	                m_desc(desc), m_VolumeID(VolumeID), m_PathID(PathID), m_IsVolume(IsVolume), m_AlreadyOpened(false), m_ObjectDescription(ObjectDescription), m_PhysicalPath(PhysicalPath), m_CatalogDate(CatalogDate), m_LastUpdateDate(LastUpdateDate) {}
 	// constructor used for virtual folders tree
-	MyTreeItemData( const wxString& desc, long PathID, CNullableLong PhysicalPathID ) : 
+	MyTreeItemData( const wxString& desc, int64_t PathID, CNullableLong PhysicalPathID ) : 
 	                m_desc(desc), m_VolumeID(0), m_PathID(PathID), m_PhysPathID(PhysicalPathID), m_IsVolume(false), m_AlreadyOpened(false) {}
 	const wxString& GetDesc() const { return m_desc; }
 	void SetDesc( const wxString& Descr ) { m_desc = Descr; }
-	long GetVolumeID(void) { return m_VolumeID; }
-	long GetPathID(void) { return m_PathID; }
+	int64_t GetVolumeID(void) { return m_VolumeID; }
+	int64_t GetPathID(void) { return m_PathID; }
 	bool IsVolume(void) { return m_IsVolume; }
 	bool AlreadyOpened(void) { return m_AlreadyOpened; }
 	void SetAlreadyOpened(void) { m_AlreadyOpened = true; }
@@ -52,7 +52,7 @@ public:
     const wxDateTime GetLastUpdateDate() const { return m_LastUpdateDate; }
 private:
 	wxString m_desc;
-	long m_VolumeID, m_PathID;	// m_VolumeID is not used for the virtual folders tree
+	int64_t m_VolumeID, m_PathID;	// m_VolumeID is not used for the virtual folders tree
 	CNullableLong m_PhysPathID;	// only used for the virtual folders tree
 	bool m_IsVolume;	// true if this node is a volume and not a folder (only for physical view)
 	bool m_AlreadyOpened;	// true if this node has already been opened

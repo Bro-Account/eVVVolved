@@ -34,7 +34,7 @@ class CPaths : public CBaseRec
 {
 public:
 	CPaths(void);
-	CPaths( long pathID );	// creates an object reading the database with the supplied primary key
+	CPaths( int64_t pathID );	// creates an object reading the database with the supplied primary key
 	~CPaths(void);
 	
 	// data members ----------------------------
@@ -47,21 +47,21 @@ public:
 	// methods -----------------------------------
 
 	// starts a multirow query that returns all the paths with a given VolumeID and FatherID (nullable)
-	void DBStartQueryListPaths( long VolumeID, CNullableLong FatherID );
+	void DBStartQueryListPaths( int64_t VolumeID, CNullableLong FatherID );
 
 	// returns the full path
-	static wxString GetFullPath( long PathID );
+	static wxString GetFullPath( int64_t PathID );
 
 	// updates the decription
-	static void UpdateDescription( long PathID, const wxString& descr );
+	static void UpdateDescription( int64_t PathID, const wxString& descr );
 
     // compute the size of a path and its subfolders; if nFiles or nFolders
     // are not NULL they receive the number of files and folders in the subtree
-    static wxLongLong GetFullSize( long PathID, long* nFiles = NULL, long* nFolders = NULL );
+    static wxLongLong GetFullSize( int64_t PathID, long* nFiles = NULL, long* nFolders = NULL );
 
     // compute the sizes of all direct subfolders of FatherID in one query
     // (key: path id of the subfolder)
-    static void GetChildrenFullSizes( long FatherID, std::map<long, wxLongLong>& sizes );
+    static void GetChildrenFullSizes( int64_t FatherID, std::map<int64_t, wxLongLong>& sizes );
 
 
 protected:
@@ -72,10 +72,10 @@ protected:
 	void FB_DbDelete(void);
 	void FB_FetchRow(void);
 
-	static wxString FB_GetFullPath( long PathID );
-	static void FB_UpdateDescription( long PathID, const wxString& descr );
-    static wxLongLong FB_GetFullSize( long PathID, long* nFiles, long* nFolders );
-    static void FB_GetChildrenFullSizes( long FatherID, std::map<long, wxLongLong>& sizes );
+	static wxString FB_GetFullPath( int64_t PathID );
+	static void FB_UpdateDescription( int64_t PathID, const wxString& descr );
+    static wxLongLong FB_GetFullSize( int64_t PathID, long* nFiles, long* nFolders );
+    static void FB_GetChildrenFullSizes( int64_t FatherID, std::map<int64_t, wxLongLong>& sizes );
 
 };
 

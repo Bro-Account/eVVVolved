@@ -136,7 +136,7 @@ void CCatalogVolumeFunctions::CatalogVolume( wxString volumePath, wxString volum
 }
 
 
-void CCatalogVolumeFunctions::CatalogUpdateSingleFolder( CBaseDB* db, wxString path, long VolumeID, CNullableLong PathID, CNullableLong& FatherID, CFiles* PathFile  ) {
+void CCatalogVolumeFunctions::CatalogUpdateSingleFolder( CBaseDB* db, wxString path, int64_t VolumeID, CNullableLong PathID, CNullableLong& FatherID, CFiles* PathFile  ) {
 	bool doUpdate = (!PathID.IsNull());	// true if we must update the folder, false if we must catalog it
 
 	wxString fileName;
@@ -265,7 +265,7 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolder( CBaseDB* db, wxString p
 
 }
 
-long CCatalogVolumeFunctions::WritePathRow( wxString path, long VolumeID, CNullableLong& FatherID ) {
+int64_t CCatalogVolumeFunctions::WritePathRow( wxString path, int64_t VolumeID, CNullableLong& FatherID ) {
 	wxFileName dirName( path, wxEmptyString );
 	CPaths pth;
 	pth.VolumeID = VolumeID;
@@ -277,7 +277,7 @@ long CCatalogVolumeFunctions::WritePathRow( wxString path, long VolumeID, CNulla
 	return pth.PathID;
 }
 
-void CCatalogVolumeFunctions::ReadFolderFilesFromDB( map<wxString, CFileData> &m, long pathID ) {
+void CCatalogVolumeFunctions::ReadFolderFilesFromDB( map<wxString, CFileData> &m, int64_t pathID ) {
 
 	CFiles files;
 	files.DBStartQueryListFilesForUpdate( pathID );
@@ -298,7 +298,7 @@ void CCatalogVolumeFunctions::ReadFolderFilesFromDB( map<wxString, CFileData> &m
 }
 
 bool CCatalogVolumeFunctions::UpdateAudioMetadata( const wxString& fullPath, const wxString& fileExt,
-	long fileID, bool hasMetadata, bool fileChanged ) {
+	int64_t fileID, bool hasMetadata, bool fileChanged ) {
 
 	if( !m_CatalogAudioMetadata || !CAudioMetadata::IsAudioExtension( fileExt ) )
 		return false;
@@ -348,7 +348,7 @@ void CCatalogVolumeFunctions::AddFileToDB( wxString &path, wxString &fileName, C
 	}
 }
 
-void CCatalogVolumeFunctions::AddFolderToDB( wxString &path, wxString &fileName, CNullableLong &PathID, CBaseDB* db, long VolumeID ) {
+void CCatalogVolumeFunctions::AddFolderToDB( wxString &path, wxString &fileName, CNullableLong &PathID, CBaseDB* db, int64_t VolumeID ) {
 	wxFileName dirName( path, wxEmptyString );
 	dirName.AppendDir( fileName );
 
@@ -372,7 +372,7 @@ void CCatalogVolumeFunctions::AddFolderToDB( wxString &path, wxString &fileName,
 	}
 }
 
-void CCatalogVolumeFunctions::UpdateVolume( wxString volumePath, long volumeID ) {
+void CCatalogVolumeFunctions::UpdateVolume( wxString volumePath, int64_t volumeID ) {
 
 	if( !wxDirExists( volumePath ) )
 		throw CDataErrorException( _("The volume path does not exists"), CDataErrorException::ecFileSystem );
@@ -388,7 +388,7 @@ void CCatalogVolumeFunctions::UpdateVolume( wxString volumePath, long volumeID )
 	wxFileName dirName( volumePath, wxEmptyString );
 
 	// retrieves the id of the root folder
-	long rootPathID = -1;
+	int64_t rootPathID = -1;
 	CPaths pth;
 	CNullableLong nl;
 	nl.SetNull(true);

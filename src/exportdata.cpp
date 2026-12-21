@@ -411,7 +411,7 @@ void CDialogExportData::OnExportRadioboxExportUpdate( wxUpdateUIEvent& WXUNUSED(
 }
 
 
-void CDialogExportData::ExportSelectedFolder( wxTextOutputStream& fout, wxString separator, long folderID, long volumeID ) {
+void CDialogExportData::ExportSelectedFolder( wxTextOutputStream& fout, wxString separator, int64_t folderID, int64_t volumeID ) {
 
 	// retrieves the volume name
 	CVolumes vol( volumeID );
@@ -421,7 +421,7 @@ void CDialogExportData::ExportSelectedFolder( wxTextOutputStream& fout, wxString
 }
 
 
-void CDialogExportData::ExportOnePhysicalFolder( wxTextOutputStream& fout, wxString separator, long folderID, long volumeID, wxString volumeName ) {
+void CDialogExportData::ExportOnePhysicalFolder( wxTextOutputStream& fout, wxString separator, int64_t folderID, int64_t volumeID, wxString volumeName ) {
 	wxString pathName;
 
 	CPaths pth;
@@ -459,7 +459,7 @@ void CDialogExportData::ExportOnePhysicalFolder( wxTextOutputStream& fout, wxStr
 
 }
 
-void CDialogExportData::ExportSelectedVolume( wxTextOutputStream& fout, wxString separator, long volumeID ) {
+void CDialogExportData::ExportSelectedVolume( wxTextOutputStream& fout, wxString separator, int64_t volumeID ) {
 
 	// retrieves the volume name
 	CVolumes vol( volumeID );
@@ -470,7 +470,7 @@ void CDialogExportData::ExportSelectedVolume( wxTextOutputStream& fout, wxString
 	nl.SetNull(true);
 	pth.DBStartQueryListPaths( volumeID, nl );
 	while( !pth.IsEOF() ) {
-		long folderID = pth.PathID;
+		int64_t folderID = pth.PathID;
 		ExportOnePhysicalFolder( fout, separator, folderID, volumeID, volumeName );
 		pth.DBNextRow();
 	}
@@ -488,7 +488,7 @@ void CDialogExportData::ExportAllVolumes( wxTextOutputStream& fout, wxString sep
 
 }
 
-void CDialogExportData::ExportOneVirtualFolder( wxTextOutputStream& fout, wxString separator, long virtualFolderID ) {
+void CDialogExportData::ExportOneVirtualFolder( wxTextOutputStream& fout, wxString separator, int64_t virtualFolderID ) {
 
 	CVirtualFiles files;
 	files.DBStartQueryListFiles( virtualFolderID );
@@ -520,7 +520,7 @@ void CDialogExportData::ExportOneVirtualFolder( wxTextOutputStream& fout, wxStri
 	}
 }
 
-void CDialogExportData::ExportSelectedVirtualFolder( wxTextOutputStream& fout, wxString separator, long virtualFolderID ) {
+void CDialogExportData::ExportSelectedVirtualFolder( wxTextOutputStream& fout, wxString separator, int64_t virtualFolderID ) {
 
 	ExportOneVirtualFolder( fout, separator, virtualFolderID );
 }

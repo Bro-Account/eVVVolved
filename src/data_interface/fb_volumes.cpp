@@ -163,7 +163,7 @@ void CVolumes::FB_FetchRow(void) {
 			VolumeID.SetNull(true);
 		else {
 			FB_st->Get("VOLUME_ID", tmp);
-			VolumeID = (long) tmp;
+			VolumeID = tmp;
 		}
 		if( FB_st->IsNull("VOLUME_DESCRIPTION") ) {
 			VolumeDescription = wxEmptyString;

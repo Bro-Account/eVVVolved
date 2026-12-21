@@ -118,7 +118,7 @@ public:
 ////@end CDialogUpdateVolume member function declarations
 
 	// set volume data
-	void SetVolumeData(const wxString &volumeName, long volumeID, const wxString &volumePath);
+	void SetVolumeData(const wxString &volumeName, int64_t volumeID, const wxString &volumePath);
 	
 	/// Should we show tooltips?
     static bool ShowToolTips();
@@ -151,7 +151,7 @@ private:
 	CWindowPosition m_WindowPosition;
 
 	// volume to be updated
-	long m_VolumeID;
+	int64_t m_VolumeID;
 
 	bool m_CatalogAudioMetadata;
 	bool m_Scanning;

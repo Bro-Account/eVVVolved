@@ -127,13 +127,13 @@ public:
 
 ////@begin CDialogExportData member function declarations
 
-    long GetSelectedPhysicalFolderId() const { return m_SelectedPhysicalFolderId ; }
+    int64_t GetSelectedPhysicalFolderId() const { return m_SelectedPhysicalFolderId ; }
     void SetSelectedPhysicalFolderId(long value) { m_SelectedPhysicalFolderId = value ; }
 
-    long GetSelectedVirtualFolderId() const { return m_SelectedVirtualFolderId ; }
+    int64_t GetSelectedVirtualFolderId() const { return m_SelectedVirtualFolderId ; }
     void SetSelectedVirtualFolderId(long value) { m_SelectedVirtualFolderId = value ; }
 
-    long GetSelectedVolumeId() const { return m_SelectedVolumeId ; }
+    int64_t GetSelectedVolumeId() const { return m_SelectedVolumeId ; }
     void SetSelectedVolumeId(long value) { m_SelectedVolumeId = value ; }
 
     /// Retrieves bitmap resources
@@ -153,9 +153,9 @@ public:
     wxTextCtrl* m_FileNameCtrl;
     wxButton* m_BrowseCtrl;
 private:
-    long m_SelectedPhysicalFolderId;
-    long m_SelectedVirtualFolderId;
-    long m_SelectedVolumeId;
+    int64_t m_SelectedPhysicalFolderId;
+    int64_t m_SelectedVirtualFolderId;
+    int64_t m_SelectedVolumeId;
     /// Control identifiers
     enum {
         ID_CDIALOG_EXPORT_DATA = 10005,
@@ -185,19 +185,19 @@ private:
 	void ExportAllVolumes( wxTextOutputStream& fout, wxString separator );
 
 	// export to a file the data about a selected volume
-	void ExportSelectedVolume( wxTextOutputStream& fout, wxString separator, long volumeID );
+	void ExportSelectedVolume( wxTextOutputStream& fout, wxString separator, int64_t volumeID );
 
 	// export to a file the data about a selected physical folder and all its subfolders
-	void ExportSelectedFolder( wxTextOutputStream& fout, wxString separator, long folderID, long volumeID );
+	void ExportSelectedFolder( wxTextOutputStream& fout, wxString separator, int64_t folderID, int64_t volumeID );
 
 	// export to a file the data about a selected virtual folder and all its subfolders
-	void ExportSelectedVirtualFolder( wxTextOutputStream& fout, wxString separator, long virtualFolderID );
+	void ExportSelectedVirtualFolder( wxTextOutputStream& fout, wxString separator, int64_t virtualFolderID );
 
 	// export to a file the data about a physical folder
-	void ExportOnePhysicalFolder( wxTextOutputStream& fout, wxString separator, long folderID, long volumeID, wxString volumeName );
+	void ExportOnePhysicalFolder( wxTextOutputStream& fout, wxString separator, int64_t folderID, int64_t volumeID, wxString volumeName );
 
 	// export to a file the data about a virtual folder
-	void ExportOneVirtualFolder( wxTextOutputStream& fout, wxString separator, long virtualFolderID );
+	void ExportOneVirtualFolder( wxTextOutputStream& fout, wxString separator, int64_t virtualFolderID );
 
 	// formats a string for correct CSV structure
 	wxString FormatStringForCSV( wxString s );

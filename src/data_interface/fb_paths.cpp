@@ -117,14 +117,14 @@ void CPaths::FB_FetchRow(void) {
 		FB_st->Get( "PATH_NAME", stmp );
 		PathName = CUtils::DBstd2wx( stmp );
 		FB_st->Get("PATH_ID", tmp);
-		PathID = (long) tmp;
+		PathID = tmp;
 		FB_st->Get("VOLUME_ID", tmp);
-		VolumeID = (long) tmp;
+		VolumeID = tmp;
 		if( FB_st->IsNull("FATHER_ID") )
 			FatherID.SetNull(true);
 		else {
 			FB_st->Get("FATHER_ID", tmp);
-			FatherID = (long) tmp;
+			FatherID = tmp;
 		}
 		if( FB_st->IsNull("PATH_DESCRIPTION") ) {
 			PathDescription = wxEmptyString;
@@ -145,7 +145,7 @@ void CPaths::FB_FetchRow(void) {
 	}
 }
 
-wxString CPaths::FB_GetFullPath( long PathID ) {
+wxString CPaths::FB_GetFullPath( int64_t PathID ) {
 	bool inTransaction;
 	std::string stmp;
 
@@ -171,7 +171,7 @@ wxString CPaths::FB_GetFullPath( long PathID ) {
 
 }
 
-void CPaths::FB_UpdateDescription( long PathID, const wxString& descr ) {
+void CPaths::FB_UpdateDescription( int64_t PathID, const wxString& descr ) {
 	wxString sql;
 
 	// updates the path
@@ -188,7 +188,7 @@ void CPaths::FB_UpdateDescription( long PathID, const wxString& descr ) {
 
 }
 
-wxLongLong CPaths::FB_GetFullSize( long PathID, long* nFiles, long* nFolders )
+wxLongLong CPaths::FB_GetFullSize( int64_t PathID, long* nFiles, long* nFolders )
 {
 	bool inTransaction;
     int64_t size, nObjects, nFoldersFound;
@@ -232,7 +232,7 @@ wxLongLong CPaths::FB_GetFullSize( long PathID, long* nFiles, long* nFolders )
     return (wxLongLong) size;
 }
 
-void CPaths::FB_GetChildrenFullSizes( long FatherID, std::map<long, wxLongLong>& sizes )
+void CPaths::FB_GetChildrenFullSizes( int64_t FatherID, std::map<int64_t, wxLongLong>& sizes )
 {
 	bool inTransaction;
 	CFirebirdDB* db = (CFirebirdDB*) CBaseDB::GetDatabase();
@@ -262,7 +262,7 @@ void CPaths::FB_GetChildrenFullSizes( long FatherID, std::map<long, wxLongLong>&
 	while( st->Fetch() ) {
 		st->Get( 1, rootID );
 		st->Get( 2, totalSize );
-		sizes[(long) rootID] = (wxLongLong) totalSize;
+		sizes[rootID] = (wxLongLong) totalSize;
 	}
 
 	if( !inTransaction ) {

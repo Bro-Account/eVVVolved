@@ -55,7 +55,7 @@ protected:
 	// converts a string to a value to be used in a SQL string. Filters empty string to NULL
 	wxString String2SQL( wxString s );
 	// converts a long to a value to be used in a SQL string. Filters 0 to NULL
-	wxString Long2SQL( long num );
+	wxString Long2SQL( int64_t num );
 
 
 };

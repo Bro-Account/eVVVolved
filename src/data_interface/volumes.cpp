@@ -32,7 +32,7 @@ CVolumes::CVolumes(void) {
     FreeSpace = -1;
 }
 
-CVolumes::CVolumes( long volumeID ) {
+CVolumes::CVolumes( int64_t volumeID ) {
 	DBStartMultiRowQuery( wxT("SELECT * FROM VOLUMES WHERE VOLUME_ID = ") + CUtils::long2string(volumeID), true );
 	while( !IsEOF() ) {
 		// this query should return only one row
@@ -57,8 +57,8 @@ bool CVolumes::NameExists(void) {
 	return retVal;
 }
 
-long CVolumes::GetIDFromName() {
-	long retVal = -1;
+int64_t CVolumes::GetIDFromName() {
+	int64_t retVal = -1;
 
 	DBStartMultiRowQuery( wxT("SELECT * FROM VOLUMES WHERE VOLUME_NAME = '") + ExpandSingleQuotes(VolumeName) + wxT("'"), true );
 	while( !IsEOF() ) {

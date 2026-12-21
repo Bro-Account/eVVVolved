@@ -143,7 +143,7 @@ public:
     };
 ////@end CDialogChooseVirtualFolder member variables
 
-	long GetVirtualFolderID() { return m_VirtualFolderID; }
+	int64_t GetVirtualFolderID() { return m_VirtualFolderID; }
 
 	// reloads the tree from the database
 	void Refresh() { LoadVirtualTreeControl(); }
@@ -157,9 +157,9 @@ public:
 private:
 
 	void LoadVirtualTreeControl(void);
-	void LoadVirtualFolderInTreeControl( wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, long fatherID);
+	void LoadVirtualFolderInTreeControl( wxTreeCtrl* tctl, wxTreeItemId fatherTreeID, int64_t fatherID);
 
-	long m_VirtualFolderID;		// primary key of the choosen virtual foder
+	int64_t m_VirtualFolderID;		// primary key of the choosen virtual foder
 
 	CWindowPosition m_WindowPosition;
 };
