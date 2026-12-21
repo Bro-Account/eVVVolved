@@ -1011,7 +1011,7 @@ void CMainFrame::CreateControls()
 #if defined(__WXMSW__) || defined(__WXGTK__)
     itemMenu51->AppendSeparator();
 #endif
-    itemMenu51->Append(wxID_ABOUT, _("&About VVV..."), wxEmptyString, wxITEM_NORMAL);
+    itemMenu51->Append(wxID_ABOUT, _("&About eVVVolved..."), wxEmptyString, wxITEM_NORMAL);
     menuBar->Append(itemMenu51, _("&Help"));
     itemFrame1->SetMenuBar(menuBar);
 
@@ -2757,9 +2757,9 @@ void CMainFrame::OnEXITClick( wxCommandEvent& WXUNUSED(event) )
 void CMainFrame::OnABOUTClick( wxCommandEvent& WXUNUSED(event) )
 {
 	wxAboutDialogInfo info;
-	info.SetName( wxT("VVV") );
+	info.SetName( wxT("eVVVolved") );
 	info.SetVersion( CUtils::GetApplicationVersion() );
-	info.SetWebSite( wxT("https://www.fsoft.it/VVV/") );
+	info.SetWebSite( wxT("https://github.com/Bro-Account/eVVVolved") );
 	info.SetDescription( _("VVV (Virtual Volumes View): a program to catalog removable devices like CDs and DVDs") );
 	info.SetCopyright( _("Copyright (C) 2007-2026 The VVV Team") );
 	info.AddDeveloper( _("Fulvio Senore: main developer") );

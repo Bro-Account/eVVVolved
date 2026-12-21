@@ -709,8 +709,8 @@ msgid "Help &Contents"
 msgstr "Zawartość pomocy"
 
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:896
-msgid "&About VVV..."
-msgstr "&O programie VVV"
+msgid "&About eVVVolved..."
+msgstr "&O programie eVVVolved"
 
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:904
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:4201

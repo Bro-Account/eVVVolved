@@ -146,7 +146,10 @@ bool CVvvApp::OnInit()
 
 	// sets the config object
 	SetVendorName(wxT("VVV"));
+	// the config location stays "VVV" so existing settings keep working;
+	// the display name is what the user sees
 	SetAppName(wxT("VVV"));
+	SetAppDisplayName(wxT("eVVVolved"));
 
 	// initialize help
 	wxFileSystem::AddHandler( new wxZipFSHandler );

@@ -690,7 +690,7 @@ msgid "Help &Contents"
 msgstr "&Sadržaj"
 
 #: Z:/Sviluppo_C++/VVV/src/mainframe.cpp:896
-msgid "&About VVV..."
+msgid "&About eVVVolved..."
 msgstr "&O programu..."
 
 #: Z:/Sviluppo_C++/VVV/src/mainframe.cpp:904

@@ -36,7 +36,7 @@
 #include <vector>
 #include <iostream>
 
-wxString CUtils::applicationName = wxT("VVV");
+wxString CUtils::applicationName = wxT("eVVVolved");
 wxString CUtils::applicationVersion = wxT("2.0.0.0");
 int CUtils::expectedDatabaseVersion = 25;
 int CUtils::firstUnicodeDatabaseVersion = 14;

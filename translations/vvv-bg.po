@@ -694,8 +694,8 @@ msgid "Help &Contents"
 msgstr "Помощ &Съдържание"
 
 #: Z:/Sviluppo_C++/VVV/src/mainframe.cpp:896
-msgid "&About VVV..."
-msgstr "&За VVV..."
+msgid "&About eVVVolved..."
+msgstr "&За eVVVolved..."
 
 #: Z:/Sviluppo_C++/VVV/src/mainframe.cpp:904
 #: Z:/Sviluppo_C++/VVV/src/mainframe.cpp:4201

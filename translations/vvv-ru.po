@@ -601,8 +601,8 @@ msgid "Help &Contents"
 msgstr "Содержание &Справки"
 
 #: ..\src/mainframe.cpp:896
-msgid "&About VVV..."
-msgstr "О &программе VVV"
+msgid "&About eVVVolved..."
+msgstr "О &программе eVVVolved"
 
 #: ..\src/mainframe.cpp:904 ..\src/mainframe.cpp:4201
 msgid "New"

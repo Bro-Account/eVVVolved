@@ -616,7 +616,7 @@ msgid "Help &Contents"
 msgstr "Pomoć i &sadržaj"
 
 #: ../src/mainframe.cpp:896
-msgid "&About VVV..."
+msgid "&About eVVVolved..."
 msgstr "&O programu…"
 
 #: ../src/mainframe.cpp:904 ../src/mainframe.cpp:4201

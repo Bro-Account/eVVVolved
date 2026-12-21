@@ -708,8 +708,8 @@ msgid "Help &Contents"
 msgstr "Obsah &nápovědy"
 
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:896
-msgid "&About VVV..."
-msgstr "&O aplikaci VVV..."
+msgid "&About eVVVolved..."
+msgstr "&O aplikaci eVVVolved..."
 
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:904
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:4201

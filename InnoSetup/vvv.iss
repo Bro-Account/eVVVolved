@@ -11,7 +11,10 @@
 
 ;#define Debug
 
-#define AppName "VVV (Virtual Volumes View)"
+#define AppName "eVVVolved (Virtual Volumes View)"
+; the install folder keeps the old name so existing installations are upgraded
+; in place (AppId is unchanged too)
+#define InstallDirName "VVV (Virtual Volumes View)"
 #define ExeName "vvv.exe"
 #define AppVersion "2.0"
 #define StagedPath "..\run-x64"
@@ -27,7 +30,7 @@ AppName={#AppName}
 AppVerName={#AppName} {#AppVersion}
 AppVersion={#AppVersion}
 UninstallDisplayName={#AppName} {#AppVersion}
-DefaultDirName={autopf}\{#AppName}
+DefaultDirName={autopf}\{#InstallDirName}
 ; always propose the native 64-bit location, even when a previous (32-bit,
 ; x86 folder) VVV installation is detected — its folder is removed via the
 ; "delete the old program folder" task instead of being upgraded

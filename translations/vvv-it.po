@@ -675,8 +675,8 @@ msgid "Help &Contents"
 msgstr "Contenuti &guida"
 
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:896
-msgid "&About VVV..."
-msgstr "&Informazioni su VVV..."
+msgid "&About eVVVolved..."
+msgstr "&Informazioni su eVVVolved..."
 
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:904
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:4201

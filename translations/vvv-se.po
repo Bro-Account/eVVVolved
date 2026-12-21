@@ -685,7 +685,7 @@ msgid "Help &Contents"
 msgstr ""
 
 #: Z:/Sviluppo_C++/VVV/src/mainframe.cpp:896
-msgid "&About VVV..."
+msgid "&About eVVVolved..."
 msgstr ""
 
 #: Z:/Sviluppo_C++/VVV/src/mainframe.cpp:904

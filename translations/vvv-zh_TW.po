@@ -693,8 +693,8 @@ msgid "Help &Contents"
 msgstr "幫助(&C)"
 
 #: Z:/Sviluppo_C++/VVV/src/mainframe.cpp:896
-msgid "&About VVV..."
-msgstr "關於 VVV(&A)"
+msgid "&About eVVVolved..."
+msgstr "關於 eVVVolved(&A)"
 
 #: Z:/Sviluppo_C++/VVV/src/mainframe.cpp:904
 #: Z:/Sviluppo_C++/VVV/src/mainframe.cpp:4201

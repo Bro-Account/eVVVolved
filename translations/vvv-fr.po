@@ -703,8 +703,8 @@ msgid "Help &Contents"
 msgstr "Aide & détails"
 
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:896
-msgid "&About VVV..."
-msgstr "À propos de VVV..."
+msgid "&About eVVVolved..."
+msgstr "À propos de eVVVolved..."
 
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:904
 #: Z:\Sviluppo_C++\VVV\src/mainframe.cpp:4201
