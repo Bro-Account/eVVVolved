@@ -83,11 +83,11 @@ void CBaseRec::FB_DBNextRow(void) {
 }
 
 // returns a new value from a generator
-long CBaseRec::FB_GenNewValue( wxString generatorName ) {
+int64_t CBaseRec::FB_GenNewValue( wxString generatorName ) {
 	bool inTransaction;	// true if a transaction has already been started
 	wxString sql;
 	int64_t tmp;
-	long retVal;
+	int64_t retVal;
 
 	CFirebirdDB* db = (CFirebirdDB*) CBaseDB::GetDatabase();
 
@@ -101,7 +101,7 @@ long CBaseRec::FB_GenNewValue( wxString generatorName ) {
 	FB_st->Execute( CUtils::DBwx2std(sql) );
 	if( FB_st->Fetch() ) {
 		FB_st->Get("NEW_ID", tmp);
-		retVal = (long) tmp;
+		retVal = tmp;
 	}
 	else
 		retVal = -1;

@@ -30,6 +30,7 @@
 #include <wx/filefn.h>
 #include <wx/mstream.h>
 #include <wx/config.h>
+#include <wx/longlong.h>
 
 // the folder line/fill masks live here (see GetFolderIconForPane)
 #include "graphics2/tree_png.inc"
@@ -204,10 +205,8 @@ wxString CUtils::GetStructUpdateDbName(void) {
 
 
 // converts a long to a string
-wxString CUtils::long2string( long val ) {
-	wxString retVal;
-	retVal.Printf( wxT("%ld"), val );
-	return retVal;
+wxString CUtils::long2string( int64_t val ) {
+	return wxLongLong( val ).ToString();
 }
 
 

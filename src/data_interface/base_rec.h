@@ -60,7 +60,7 @@ protected:
 	void FB_DBNextRow(void);
 	virtual void FB_FetchRow(void) = 0;	// loads a row of data in this object's members
 	// returns a new value from a generator
-	long FB_GenNewValue( wxString generatorName );
+	int64_t FB_GenNewValue( wxString generatorName );
 	// returns true if the query did not return any rows
 	bool FB_QueryReturnsNoRows( wxString sql );
 

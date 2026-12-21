@@ -27,6 +27,7 @@
 // CUtils::FolderIconColorFromConfig() and by the options dialog reset button
 #define FOLDER_COLOR_DEFAULT wxT("#FFD35C")
 
+#include <cstdint>
 #include <wx/string.h>
 #include <wx/msgdlg.h>
 #include <wx/image.h>
@@ -91,7 +92,7 @@ public:
 	static int GetFirstUnicodeDatabaseVersion(void);
 
 	// converts a long to a string
-	static wxString long2string( long val );
+	static wxString long2string( int64_t val );
 
 	// returns the name of the database containing the catalog structure changes, used to dynamically update a catalog
 	static wxString GetStructUpdateDbName(void);

@@ -20,27 +20,29 @@
     Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA  02110-1301  USA
 */
 
-// a class to store long values with a possible NULL state
+// a class to store 64-bit database IDs with a possible NULL state
 
 #ifndef __DB_NULL_H__
 #define __DB_NULL_H__
+
+#include <cstdint>
 
 class CNullableLong {
 
 protected:
 
-	long value;
+	int64_t value;
 	bool is_null;
 
 public:
 
 	CNullableLong(void) { value = 0; is_null = true; }
-	CNullableLong(long value) { is_null = false; this->value = value; }
+	CNullableLong(int64_t value) { is_null = false; this->value = value; }
 
 	void SetNull( bool isNull ) { is_null = isNull; }
 	bool IsNull(void) { return is_null; }
 
-	operator long&() { return value; }
+	operator int64_t&() { return value; }
 
 };
 

@@ -87,7 +87,7 @@ void CFiles::FB_DbDelete(void)
 
 	try {
 		st->Prepare( "EXECUTE PROCEDURE SP_DELETE_PHYSICAL_FILE( ? )" );
-		st->Set( 1, (int32_t) FileID );
+		st->Set( 1, (int64_t) FileID );
 		st->Execute();
 	}
 	catch( IBPP::SQLException& e ) {

@@ -9,7 +9,7 @@
 
         wxWidgets 3.4.0  - prebuilt MSVC binaries from the wxWidgets GitHub
                            release (headers + vc14x_x64 Dev import libraries +
-                           ReleaseDLL binaries) -> deps\wxWidgets-3.2.8-x64
+                           ReleaseDLL binaries) -> deps\wxWidgets-3.4.0-x64
         Firebird  5.0.4  - the official Windows zip kit (runtime files) ->
                            deps\firebird-5.0.4-x64
         TagLib    2.3.2  - source tarball, built as a static library with

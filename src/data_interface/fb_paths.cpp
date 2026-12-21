@@ -88,7 +88,7 @@ void CPaths::FB_DbDelete(void)
 
 	try {
 		st->Prepare( "EXECUTE PROCEDURE SP_DELETE_PHYSICAL_FOLDER( ? )" );
-		st->Set( 1, (int32_t) PathID );
+		st->Set( 1, (int64_t) PathID );
 		st->Execute();
 	}
 	catch( IBPP::SQLException& e ) {
@@ -157,7 +157,7 @@ wxString CPaths::FB_GetFullPath( long PathID ) {
 	Statement st = StatementFactory( db->GetIBPPDB(), db->TransactionGetReference() );
 
 	st->Prepare( "EXECUTE PROCEDURE SP_GET_FULL_PATH( ?, ? )" );
-	st->Set( 1, (int32_t) PathID );
+	st->Set( 1, (int64_t) PathID );
 	st->Set( 2, CUtils::wx2std( wxString(wxFileName::GetPathSeparator()) ) );
 	st->Execute();
 
@@ -212,7 +212,7 @@ wxLongLong CPaths::FB_GetFullSize( long PathID, long* nFiles, long* nFolders )
 		")"
 		"SELECT CAST(COALESCE(SUM(F.FILE_SIZE), 0) AS BIGINT), COUNT(*), COUNT(F.PATH_FILE_ID) "
 		"FROM TREE T JOIN FILES F ON F.PATH_ID = T.PATH_ID" );
-	st->Set( 1, (int32_t) PathID );
+	st->Set( 1, (int64_t) PathID );
 	st->Execute();
 
 	if( st->Fetch() ) {
@@ -255,7 +255,7 @@ void CPaths::FB_GetChildrenFullSizes( long FatherID, std::map<long, wxLongLong>&
 		"SELECT T.ROOT_ID, CAST(COALESCE(SUM(F.FILE_SIZE), 0) AS BIGINT) "
 		"FROM TREE T JOIN FILES F ON F.PATH_ID = T.PATH_ID "
 		"GROUP BY T.ROOT_ID" );
-	st->Set( 1, (int32_t) FatherID );
+	st->Set( 1, (int64_t) FatherID );
 	st->Execute();
 
 	int64_t rootID, totalSize;

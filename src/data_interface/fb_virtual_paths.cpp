@@ -46,11 +46,11 @@ void CVirtualPaths::FB_DbInsert(void) {
 		if( FatherID.IsNull() )
 			st->SetNull( 2 );
 		else
-			st->Set( 2, (int32_t) FatherID );
+			st->Set( 2, (int64_t) FatherID );
 		if( PhysPathID.IsNull() )
 			st->SetNull( 3 );
 		else
-			st->Set( 3, (int32_t) PhysPathID );
+			st->Set( 3, (int64_t) PhysPathID );
 		st->Execute();
 	}
 	catch( IBPP::SQLException& e ) {
@@ -110,7 +110,7 @@ void CVirtualPaths::FB_DbDelete(void)
 
 	try {
 		st->Prepare( "EXECUTE PROCEDURE SP_DELETE_VIRTUAL_FOLDER( ? )" );
-		st->Set( 1, (int32_t) PathID );
+		st->Set( 1, (int64_t) PathID );
 		st->Execute();
 	}
 	catch( IBPP::SQLException& e ) {
@@ -176,8 +176,8 @@ void CVirtualPaths::FB_AppendPhysicalPath( long PhysicalPathID, long VirtualPath
 
 	try {
 		st->Prepare( "EXECUTE PROCEDURE SP_APPEND_PHYSPTH_TO_VIRTUALPTH( ?, ? )" );
-		st->Set( 1, (int32_t) PhysicalPathID );
-		st->Set( 2, (int32_t) VirtualPathID );
+		st->Set( 1, (int64_t) PhysicalPathID );
+		st->Set( 2, (int64_t) VirtualPathID );
 		st->Execute();
 	}
 	catch( IBPP::SQLException& e ) {
@@ -208,9 +208,9 @@ void CVirtualPaths::FB_AppendVolume( long VolumeID, long PhysicalPathID, long Vi
 
 	try {
 		st->Prepare( "EXECUTE PROCEDURE SP_ADD_VOLUME_TO_VIRTUALPATH( ?, ?, ? )" );
-		st->Set( 1, (int32_t) VolumeID );
-		st->Set( 2, (int32_t) PhysicalPathID );
-		st->Set( 3, (int32_t) VirtualPathID );
+		st->Set( 1, (int64_t) VolumeID );
+		st->Set( 2, (int64_t) PhysicalPathID );
+		st->Set( 3, (int64_t) VirtualPathID );
 		st->Execute();
 	}
 	catch( IBPP::SQLException& e ) {
@@ -242,7 +242,7 @@ void CVirtualPaths::FB_Rename( long VirtualPathID, wxString newName ) {
 
 	try {
 		st->Prepare( "EXECUTE PROCEDURE SP_RENAME_VIRTUALPATH( ?, ? )" );
-		st->Set( 1, (int32_t) VirtualPathID );
+		st->Set( 1, (int64_t) VirtualPathID );
 		st->Set( 2, CUtils::DBwx2std(newName) );
 		st->Execute();
 	}
@@ -281,8 +281,8 @@ void CVirtualPaths::FB_AddPhysicalFile( long PhysicalFileID, long VirtualPathID 
 
 	try {
 		st->Prepare( "EXECUTE PROCEDURE SP_ADD_PHYSFILE_TO_VIRTUALPATH( ?, ? )" );
-		st->Set( 1, (int32_t) PhysicalFileID );
-		st->Set( 2, (int32_t) VirtualPathID );
+		st->Set( 1, (int64_t) PhysicalFileID );
+		st->Set( 2, (int64_t) VirtualPathID );
 		st->Execute();
 	}
 	catch( IBPP::SQLException& e ) {
