@@ -74,6 +74,41 @@ int main()
 	CheckEqual( CUtils::ExpandSingleQuotes( wxT("O'Brien") ), wxT("O''Brien"), wxT("quote expansion") );
 	CheckEqual( CUtils::ExpandSingleQuotes( wxT("plain") ), wxT("plain"), wxT("quote expansion, no quote") );
 
+	// more size unit boundaries
+	CheckEqual( CUtils::HumanReadableFileSize( 999 ), wxT("999 B"), wxT("size 999 B") );
+	CheckEqual( CUtils::HumanReadableFileSize( 1024LL * 1024 * 1024 * 1024 ), wxT("1.0 TiB"), wxT("size 1 TiB") );
+
+	// more track lengths, just below and above an hour
+	CheckEqual( CUtils::ConvertSecondsToTimeString( 3599 ), wxT("59:59"), wxT("time 59:59") );
+	CheckEqual( CUtils::ConvertSecondsToTimeString( 3601 ), wxT("01:00:01"), wxT("time 1 h 1 s") );
+
+	// integer formatting
+	CheckEqual( CUtils::long2string( 0 ), wxT("0"), wxT("long 0") );
+	CheckEqual( CUtils::long2string( -7 ), wxT("-7"), wxT("long -7") );
+	CheckEqual( CUtils::long2string( 1234567890 ), wxT("1234567890"), wxT("long 1234567890") );
+
+	// every quote is doubled
+	CheckEqual( CUtils::ExpandSingleQuotes( wxT("a'b'c") ), wxT("a''b''c"), wxT("quote expansion, two quotes") );
+
+	// UTF-8 database conversions round-trip non-ASCII text
+	{
+		const wxString samples[] = { wxT("plain"), wxT("Gr\u00F6\u00DFe"), wxT("\u65E5\u672C\u8A9E"), wxT("na\u00EFve - ok") };
+		for( size_t i = 0; i < sizeof( samples ) / sizeof( samples[0] ); i++ ) {
+			CheckEqual( CUtils::DBstd2wx( CUtils::DBwx2std( samples[i] ) ), samples[i], wxT("db utf8 roundtrip ") + samples[i] );
+		}
+	}
+
+	// thousands separators: the separator depends on the locale, the grouping
+	// does not - 7 digits become 5 digits + 2 separators
+	{
+		const wxString grouped = CUtils::AddThousandsSeparators( wxT("1234567") );
+		wxString digits;
+		for( size_t i = 0; i < grouped.Len(); i++ )
+			if( grouped[i] >= wxT('0') && grouped[i] <= wxT('9') ) digits += grouped[i];
+		CheckEqual( digits, wxT("1234567"), wxT("thousands separators keep digits") );
+		Check( grouped.Len() == 9, wxT("thousands separators group 7 digits") );
+	}
+
 	// Saved window positions are not tested here: CheckCoordinates() asks the
 	// display about its geometry, and this test also runs headless in CI where
 	// there is no GDK screen. The GUI smoke test covers that path.
