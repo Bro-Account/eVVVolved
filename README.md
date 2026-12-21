@@ -3,7 +3,9 @@
 [![Windows build](https://github.com/Bro-Account/eVVVolved/actions/workflows/windows.yml/badge.svg)](https://github.com/Bro-Account/eVVVolved/actions/workflows/windows.yml)
 [![Linux build](https://github.com/Bro-Account/eVVVolved/actions/workflows/linux.yml/badge.svg)](https://github.com/Bro-Account/eVVVolved/actions/workflows/linux.yml)
 
-![VVV 2.0 browsing a catalog](docs/screenshot.png)
+| Light | Dark |
+|:---:|:---:|
+| ![VVV 2.0 browsing a catalog](docs/screenshot.png) | ![VVV 2.0 in dark mode](docs/screenshot2.png) |
 
 VVV catalogs the content of removable volumes (external drives, CDs, DVDs) so you can
 browse and search them offline. Folders and files can also be arranged in a virtual
