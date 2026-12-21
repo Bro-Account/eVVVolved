@@ -32,10 +32,10 @@ add_subdirectory( src )
 # version resource in src/vvv.rc.
 set( CPACK_PACKAGE_VERSION_MAJOR 2 )
 set( CPACK_PACKAGE_VERSION_MINOR 0 )
-set( CPACK_PACKAGE_VERSION_PATCH 0 )
+set( CPACK_PACKAGE_VERSION_PATCH 1 )
 # CPack builds CPACK_PACKAGE_VERSION from major/minor/patch only, so set the
 # full four-part version explicitly to match the application.
-set( CPACK_PACKAGE_VERSION "2.0.0.0" )
+set( CPACK_PACKAGE_VERSION "2.0.1.0" )
 set( CPACK_STRIP_FILES TRUE )
 
 # Debian package (Linux). The bundled Firebird 5 runtime, the Firebird 2.5

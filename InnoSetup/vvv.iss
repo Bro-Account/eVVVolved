@@ -16,7 +16,7 @@
 ; in place (AppId is unchanged too)
 #define InstallDirName "VVV (Virtual Volumes View)"
 #define ExeName "vvv.exe"
-#define AppVersion "2.0"
+#define AppVersion "2.0.1"
 #define StagedPath "..\run-x64"
 
 [Setup]
@@ -37,13 +37,13 @@ DefaultDirName={autopf}\{#InstallDirName}
 UsePreviousAppDir=no
 DefaultGroupName={#AppName}
 UninstallDisplayIcon={app}\{#ExeName}
-VersionInfoVersion=2.0.0.0
+VersionInfoVersion=2.0.1.0
 ; show the program's own GPL-2 text; the third-party license texts are
 ; shipped in {app}\licenses\ (see licenses\THIRD-PARTY-LICENSES.md)
 LicenseFile=..\COPYING
 ChangesAssociations=yes
 OutputDir=.
-OutputBaseFilename=VVV-2.0.0.0-Setup
+OutputBaseFilename=VVV-2.0.1.0-Setup
 ; enable signing on release builds once a certificate exists:
 ; SignTool=signtool /d $qVVV (Virtual Volumes View)$q $f
 SolidCompression=yes

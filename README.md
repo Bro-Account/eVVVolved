@@ -134,7 +134,7 @@ Releases provide a Debian package for arm64 and amd64/x64 (Debian 13,
 Ubuntu 24.04 and newer; the build baseline is glibc 2.39):
 
 ```bash
-sudo apt install ./evvvolved_2.0.0.0_arm64.deb
+sudo apt install ./evvvolved_2.0.1.0_arm64.deb
 ```
 
 The package installs to `/opt/evvvolved`, adds an **eVVVolved** entry to the
@@ -202,10 +202,10 @@ For an unattended install, capture the wizard choices once and replay them:
 
 ```powershell
 # save the chosen options during a normal install
-.\VVV-2.0.0.0-Setup.exe /SAVEINF="C:\temp\vvv-setup.inf"
+.\VVV-2.0.1.0-Setup.exe /SAVEINF="C:\temp\vvv-setup.inf"
 
 # unattended install with those options
-.\VVV-2.0.0.0-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART `
+.\VVV-2.0.1.0-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART `
     /LOADINF="C:\temp\vvv-setup.inf" /LOG="C:\temp\vvv-install.log"
 ```
 
