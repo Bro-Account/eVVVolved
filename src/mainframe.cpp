@@ -3225,7 +3225,7 @@ void CMainFrame::CreateAppearanceButton(void) {
 		// never clipped, and scale it per symbol because the glyphs have very
 		// different ink sizes in the same font (the crescent is much smaller
 		// than the sun)
-		static const double symbolScale[] = { 1.2, 1.0, 1.3 };	// system, light, dark
+		static const double symbolScale[] = { 1.35, 1.0, 1.3 };	// system, light, dark
 		const int mode = ( m_Appearance >= 0 && m_Appearance < 3 ) ? m_Appearance : 0;
 		wxFont font = m_AppearanceButton->GetFont();
 		font.SetPixelSize( wxSize( 0, wxRound( r.GetHeight() * 3.0 / 5.0 * symbolScale[mode] ) ) );
@@ -3235,8 +3235,8 @@ void CMainFrame::CreateAppearanceButton(void) {
 	m_AppearanceButton->Bind( wxEVT_BUTTON, [this, placeButton]( wxCommandEvent& ) {
 		m_Appearance = ( m_Appearance + 1 ) % 3;
 		ApplyAppearance( m_Appearance );
+		placeButton();	// size the new symbol before it is shown
 		UpdateAppearanceButton();
-		placeButton();	// the symbols need different sizes
 		UpdateIconsForAppearance();
 		RefreshCurrentView();	// re-applies the item colors for the new appearance
 	} );
