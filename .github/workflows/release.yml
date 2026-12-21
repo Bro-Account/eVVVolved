@@ -1,0 +1,86 @@
+# Release build: pushing a version tag (v*) builds the Windows installer and
+# the Linux packages, then creates the GitHub Release with the assets.
+#
+# The Windows and Linux builds are the normal CI workflows, reused through
+# workflow_call, so a release runs exactly what a develop push tests. The
+# catalog converter is not part of this: it was a one-time asset of the first
+# release.
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    uses: ./.github/workflows/windows.yml
+
+  linux:
+    uses: ./.github/workflows/linux.yml
+
+  windows-installer:
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the staged Windows build
+        uses: actions/download-artifact@v7
+        with:
+          name: vvv-windows-x64
+          path: run-x64
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build the installer
+        shell: powershell
+        run: |
+          $paths = @("${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe")
+          $iscc = Get-ChildItem $paths -ErrorAction SilentlyContinue | Select-Object -First 1
+          if( $iscc -eq $null ) { throw "ISCC.exe not found" }
+          & $iscc.FullName "InnoSetup\vvv.iss"
+          exit $LASTEXITCODE
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: vvv-windows-installer
+          path: InnoSetup/VVV-*-Setup.exe
+          if-no-files-found: error
+
+  release:
+    needs: [windows-installer, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download the release artifacts
+        uses: actions/download-artifact@v7
+        with:
+          path: dist
+
+      - name: Collect assets and checksums
+        run: |
+          mkdir -p assets
+          find dist -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.tar.gz' \) -exec cp {} assets/ \;
+          ls -lh assets
+          cd assets
+          sha256sum *.exe *.deb *.tar.gz > SHA256SUMS.txt
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" assets/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+              --title "VVV ${GITHUB_REF_NAME#v}" assets/*
+          fi
