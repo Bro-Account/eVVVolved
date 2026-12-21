@@ -34,10 +34,15 @@ a text included between "" is takes as is
 
 */
 
-#include "mainframe.h"
-
 #include <wx/string.h>
 #include <vector>
+
+// possible choices for file name search
+enum FilenameSearchKind {
+	fskIsEqual = 0,
+	fskStartsWith,
+	fskContains
+};
 
 class CDecodeSearchString {
 
@@ -50,7 +55,7 @@ public:
 
 	// return the where clause corresponding to the decoded search string
 	// columnName is the name of the database column to be searched
-	wxString CreateWhereClause( const wxString& columnName, CMainFrame::FilenameSearchKind fsk );
+	wxString CreateWhereClause( const wxString& columnName, FilenameSearchKind fsk );
 
 private:
 
@@ -67,11 +72,11 @@ private:
 	static size_t FindSentence( const wxString& s, size_t posIni );
 
 	// add wildcards as needed
-	static wxString AddWildcards( const wxString &s, CMainFrame::FilenameSearchKind fsk );
+	static wxString AddWildcards( const wxString &s, FilenameSearchKind fsk );
 
 	// process one of the string containers and return a sql where clause for that container
 	// if negate == true put a "NOT" before each component of the container
-	static wxString ProcessOneContainer( const wxString& columnName, std::vector <wxString> container, CMainFrame::FilenameSearchKind fsk, wxString connector, bool negate );
+	static wxString ProcessOneContainer( const wxString& columnName, std::vector <wxString> container, FilenameSearchKind fsk, wxString connector, bool negate );
 
 	// the search string entered by the user
 	wxString m_SearchText;

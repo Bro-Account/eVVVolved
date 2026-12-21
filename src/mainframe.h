@@ -440,13 +440,6 @@ public:
 		amdChannels
 	};
 
-	// possible choices for file name search
-	enum FilenameSearchKind {
-		fskIsEqual = 0,
-		fskStartsWith,
-		fskContains
-	};
-
 	// struct to hold data for database server connection
 	struct CDBConnectionData {
 		bool connectToServer;	// true of we want to connect to a server

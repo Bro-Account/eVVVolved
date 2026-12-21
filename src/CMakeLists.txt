@@ -159,6 +159,7 @@ if( BUILD_TESTING )
   add_executable( vvv_tests
       ${PROJECT_SOURCE_DIR}/tests/test_helpers.cpp
       utils.cpp
+      decode_search_string.cpp
       window_position.cpp )
   target_link_libraries( vvv_tests ${wxWidgets_LIBRARIES} )
   # the test source lives in tests/, the headers it checks in src/

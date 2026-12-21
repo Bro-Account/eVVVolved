@@ -22,7 +22,6 @@
 
 #include "decode_search_string.h"
 #include "utils.h"
-#include "data_interface/base_rec.h"
 
 #include <wx/tokenzr.h>
 
@@ -171,14 +170,14 @@ bool CDecodeSearchString::DecodeString()
 	return true;
 }
 
-wxString CDecodeSearchString::AddWildcards( const wxString &s, CMainFrame::FilenameSearchKind fsk )
+wxString CDecodeSearchString::AddWildcards( const wxString &s, FilenameSearchKind fsk )
 {
 	wxString retVal;
 	switch( fsk ) {
-		case CMainFrame::fskStartsWith:
+		case fskStartsWith:
 			retVal = s + wxT("%");
 			break;
-		case CMainFrame::fskContains:
+		case fskContains:
 			retVal = wxT("%") + s + wxT("%");
 			break;
 		default:
@@ -188,7 +187,7 @@ wxString CDecodeSearchString::AddWildcards( const wxString &s, CMainFrame::Filen
 	return retVal;
 }
 
-wxString CDecodeSearchString::ProcessOneContainer( const wxString& columnName, std::vector <wxString> container, CMainFrame::FilenameSearchKind fsk, wxString connector, bool negate )
+wxString CDecodeSearchString::ProcessOneContainer( const wxString& columnName, std::vector <wxString> container, FilenameSearchKind fsk, wxString connector, bool negate )
 {
 	std::vector <wxString>::iterator iter;
 	wxString retVal = wxEmptyString;
@@ -199,7 +198,7 @@ wxString CDecodeSearchString::ProcessOneContainer( const wxString& columnName, s
 		if( negate )
 			s += wxT("NOT ");
 		s += colName;
-		if( fsk == CMainFrame::fskIsEqual )
+		if( fsk == fskIsEqual )
 			s += wxT(" = '" );
 		else
 			s += wxT(" LIKE '" );
@@ -208,14 +207,14 @@ wxString CDecodeSearchString::ProcessOneContainer( const wxString& columnName, s
 		// not use LIKE, so there is nothing to escape but the quote.
 		wxString stmp = *iter;
 		stmp.Replace( wxT("'"), wxT("''"), true );
-		if( fsk != CMainFrame::fskIsEqual ) {
+		if( fsk != fskIsEqual ) {
 			stmp.Replace( wxT("/"), wxT("//"), true );
 			stmp.Replace( wxT("_"), wxT("/_"), true );
 			stmp.Replace( wxT("%"), wxT("/%"), true );
 		}
 		stmp = AddWildcards( stmp, fsk );
 		s += stmp;
-		if( fsk == CMainFrame::fskIsEqual )
+		if( fsk == fskIsEqual )
 			s += wxT("'" );
 		else
 			s += wxT("' ESCAPE '/'" );
@@ -227,7 +226,7 @@ wxString CDecodeSearchString::ProcessOneContainer( const wxString& columnName, s
 	return retVal;
 }
 
-wxString CDecodeSearchString::CreateWhereClause( const wxString& columnName, CMainFrame::FilenameSearchKind fsk )
+wxString CDecodeSearchString::CreateWhereClause( const wxString& columnName, FilenameSearchKind fsk )
 {
 	wxString sNormal = wxEmptyString, sRequired = wxEmptyString, sExcluded = wxEmptyString;
 	wxString wh = wxEmptyString;

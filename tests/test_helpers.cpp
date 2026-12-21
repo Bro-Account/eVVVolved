@@ -24,6 +24,7 @@
 // functions; introduce Catch2/GoogleTest only if this outgrows plain checks.
 
 #include "utils.h"
+#include "decode_search_string.h"
 #include "window_position.h"
 
 #include <wx/longlong.h>
@@ -121,6 +122,52 @@ int main()
 		Check( icon.GetRed(0,0) == 230 && icon.GetGreen(0,0) == 230 && icon.GetBlue(0,0) == 230, wxT("gray icon pixel recolored") );
 		Check( icon.GetAlpha(0,0) == 128, wxT("icon alpha kept") );
 		Check( icon.GetRed(1,0) == 14 && icon.GetGreen(1,0) == 108 && icon.GetBlue(1,0) == 188, wxT("colored icon pixel kept") );
+	}
+
+	// search string decoding: the WHERE clauses handed to the file queries
+	{
+		CDecodeSearchString ds( wxT("foo") );
+		Check( ds.DecodeString(), wxT("search decodes one word") );
+		CheckEqual( ds.CreateWhereClause( wxT("FILE_NAME"), fskContains ),
+			wxT("((UPPER(FILE_NAME) LIKE '%foo%' ESCAPE '/'))"), wxT("search contains") );
+
+		CDecodeSearchString twoWords( wxT("foo bar") );
+		twoWords.DecodeString();
+		CheckEqual( twoWords.CreateWhereClause( wxT("FILE_NAME"), fskIsEqual ),
+			wxT("((UPPER(FILE_NAME) = 'foo') OR (UPPER(FILE_NAME) = 'bar'))"),
+			wxT("search equal, two words are ORed") );
+
+		CDecodeSearchString required( wxT("+need -skip other") );
+		required.DecodeString();
+		CheckEqual( required.CreateWhereClause( wxT("FILE_NAME"), fskStartsWith ),
+			wxT("((UPPER(FILE_NAME) LIKE 'other%' ESCAPE '/')) AND ((UPPER(FILE_NAME) LIKE 'need%' ESCAPE '/')) AND ((NOT UPPER(FILE_NAME) LIKE 'skip%' ESCAPE '/'))"),
+			wxT("search required/excluded") );
+
+		// quoted text stays one token
+		CDecodeSearchString sentence( wxT("\"one two\"") );
+		sentence.DecodeString();
+		CheckEqual( sentence.CreateWhereClause( wxT("FILE_NAME"), fskContains ),
+			wxT("((UPPER(FILE_NAME) LIKE '%one two%' ESCAPE '/'))"), wxT("search quoted sentence") );
+
+		// LIKE wildcards and the escape character are escaped
+		CDecodeSearchString underscore( wxT("a_b") );
+		underscore.DecodeString();
+		CheckEqual( underscore.CreateWhereClause( wxT("FILE_NAME"), fskContains ),
+			wxT("((UPPER(FILE_NAME) LIKE '%a/_b%' ESCAPE '/'))"), wxT("search escapes underscore") );
+
+		CDecodeSearchString quote( wxT("it's") );
+		quote.DecodeString();
+		CheckEqual( quote.CreateWhereClause( wxT("FILE_NAME"), fskContains ),
+			wxT("((UPPER(FILE_NAME) LIKE '%it''s%' ESCAPE '/'))"), wxT("search doubles the quote") );
+
+		// an unterminated quote is an error
+		CDecodeSearchString broken( wxT("\"abc") );
+		Check( !broken.DecodeString(), wxT("search rejects unterminated quote") );
+
+		// an empty search gives no where clause
+		CDecodeSearchString empty( wxT("") );
+		Check( empty.DecodeString(), wxT("search decodes empty string") );
+		CheckEqual( empty.CreateWhereClause( wxT("FILE_NAME"), fskContains ), wxT(""), wxT("search empty clause") );
 	}
 
 	// Saved window positions are not tested here: CheckCoordinates() asks the
