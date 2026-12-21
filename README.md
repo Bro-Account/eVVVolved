@@ -3,7 +3,7 @@
 [![Windows build](https://github.com/Bro-Account/eVVVolved/actions/workflows/windows.yml/badge.svg)](https://github.com/Bro-Account/eVVVolved/actions/workflows/windows.yml)
 [![Linux build](https://github.com/Bro-Account/eVVVolved/actions/workflows/linux.yml/badge.svg)](https://github.com/Bro-Account/eVVVolved/actions/workflows/linux.yml)
 
-| Light | Dark |
+| Light | Dark (Development) |
 |:---:|:---:|
 | ![VVV 2.0 browsing a catalog](docs/screenshot.png) | ![VVV 2.0 in dark mode](docs/screenshot2.png) |
 
