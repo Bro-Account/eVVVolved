@@ -8,6 +8,9 @@ them up to date without requiring gettext tools:
                                                  missing or empty in vvv-<lang>.po
     python scripts/po_tools.py compile         - (re)build every vvv-*.mo from
                                                  its vvv-*.po
+    python scripts/po_tools.py wxstd          - (re)build every
+                                                 translations/<lang>/wxstd.mo
+                                                 from its wxstd.po
 
 The .mo writer implements the GNU gettext format (magic 0x950412de) with a
 null hash table, which every gettext reader accepts.
@@ -157,6 +160,82 @@ def compile_all():
         write_mo(header + used, mo)
         print(f"{po.name} -> {mo.name} ({len(used)} translated entries)")
 
+def _parse_po_with_plurals(path):
+    """Returns (msgid, msgstr) pairs, keeping plural entries.
+
+    The gettext .mo encoding merges them: "msgid\\0msgid_plural" as the key
+    and "str0\\0str1..." as the translation. Fuzzy entries are dropped like
+    msgfmt does.
+    """
+    entries, cur, field, fuzzy = [], {}, None, False
+
+    def flush():
+        nonlocal cur, field
+        if cur and not cur.get("fuzzy"):
+            mid = _unescape("".join(cur["id"]))
+            if "plural" in cur:
+                mid += "\0" + _unescape("".join(cur["plural"]))
+            strs = cur.get("strs", {})
+            if strs:
+                parts = [_unescape("".join(strs[n])) for n in sorted(strs)]
+                mstr = "\0".join(parts) if any(parts) else ""
+            else:
+                mstr = _unescape("".join(cur.get("str", [])))
+            entries.append((mid, mstr))
+        cur, field = {}, None
+
+    cont = re.compile(r'^"((?:[^"\\]|\\.)*)"\s*$')
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        s = line.strip()
+        if not s:
+            continue
+        if s.startswith("#"):
+            if "fuzzy" in s:
+                fuzzy = True
+            continue
+        m = re.match(r'msgstr\[(\d+)\]\s+"(.*)"$', s)
+        if m:
+            n = int(m.group(1))
+            cur.setdefault("strs", {})[n] = [m.group(2)]
+            field = ("strs", n)
+        elif s.startswith("msgid_plural "):
+            cur["plural"] = [s[13:].strip()[1:-1]]
+            field = "plural"
+        elif s.startswith("msgid "):
+            flush()
+            cur["id"] = [s[6:].strip()[1:-1]]
+            if fuzzy:
+                cur["fuzzy"] = True
+                fuzzy = False
+            field = "id"
+        elif s.startswith("msgstr "):
+            cur["str"] = [s[7:].strip()[1:-1]]
+            field = "str"
+        elif s.startswith('"'):
+            cm = cont.match(s)
+            if not cm:
+                continue
+            if field == "id":
+                cur["id"].append(cm.group(1))
+            elif field == "plural":
+                cur["plural"].append(cm.group(1))
+            elif field == "str":
+                cur["str"].append(cm.group(1))
+            elif isinstance(field, tuple):
+                cur["strs"][field[1]].append(cm.group(1))
+    flush()
+    return entries
+
+def compile_wxstd():
+    """(Re)build translations/<lang>/wxstd.mo from the bundled wxWidgets .po
+    files (refresh the .po files from the matching wxWidgets release first)."""
+    for po in sorted(TRANSLATIONS.glob("*/wxstd.po")):
+        entries = _parse_po_with_plurals(po)
+        header = [(mid, mstr) for mid, mstr in entries if mid == ""]
+        used = [(mid, mstr) for mid, mstr in entries if mid != "" and mstr]
+        write_mo(header + used, po.with_suffix(".mo"))
+        print(f"{po.parent.name}/wxstd.po -> wxstd.mo ({len(used)} translated entries)")
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "report":
@@ -166,6 +245,8 @@ def main():
         for po in sorted(TRANSLATIONS.glob("vvv-*.po")):
             lang = po.stem[4:]
             po_report(lang)
+    elif cmd == "wxstd":
+        compile_wxstd()
     elif cmd == "keys":
         import json
         ids = extract_msgids()
