@@ -109,6 +109,20 @@ int main()
 		Check( grouped.Len() == 9, wxT("thousands separators group 7 digits") );
 	}
 
+	// dark-mode artwork: gray pixels take the target color (alpha kept),
+	// colored artwork is left alone
+	{
+		wxImage icon( 2, 1 );
+		icon.SetRGB( 0, 0, 64, 64, 64 );
+		icon.SetRGB( 1, 0, 14, 108, 188 );
+		icon.InitAlpha();
+		icon.SetAlpha( 0, 0, 128 );
+		CUtils::RecolorMonochromePixels( icon, wxColour( 230, 230, 230 ) );
+		Check( icon.GetRed(0,0) == 230 && icon.GetGreen(0,0) == 230 && icon.GetBlue(0,0) == 230, wxT("gray icon pixel recolored") );
+		Check( icon.GetAlpha(0,0) == 128, wxT("icon alpha kept") );
+		Check( icon.GetRed(1,0) == 14 && icon.GetGreen(1,0) == 108 && icon.GetBlue(1,0) == 188, wxT("colored icon pixel kept") );
+	}
+
 	// Saved window positions are not tested here: CheckCoordinates() asks the
 	// display about its geometry, and this test also runs headless in CI where
 	// there is no GDK screen. The GUI smoke test covers that path.

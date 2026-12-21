@@ -393,6 +393,7 @@ static wxBitmap GetToolbarBitmap( const unsigned char* png16, size_t png16Size,
     wxImage img( stream, wxBITMAP_TYPE_PNG );
     if( !img.IsOk() )
         return wxNullBitmap;
+    CUtils::AdaptImageToAppearance( img );
     return ScaleToolbarBitmap( win, wxBitmap( img ) );
 }
 

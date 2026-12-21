@@ -149,6 +149,16 @@ public:
     // counterpart): blue, or a lighter blue in dark mode
     static wxColour VirtualItemColour();
 
+    // recolors the monochrome (gray-scale) pixels of the artwork to target,
+    // keeping the alpha channel and colored pixels; used by
+    // AdaptImageToAppearance() and by the tests
+    static void RecolorMonochromePixels( wxImage& img, const wxColour& target );
+
+    // in dark mode the embedded artwork is dark gray on a dark background:
+    // turns the monochrome pixels into the theme text color, keeping the alpha
+    // channel and any colored artwork (e.g. the blue catalog icon)
+    static void AdaptImageToAppearance( wxImage& img );
+
     // add thousands separators to the input string that must reperesente an integer number
     static wxString AddThousandsSeparators( const wxString &s );
 

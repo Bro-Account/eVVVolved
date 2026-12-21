@@ -436,6 +436,7 @@ wxIcon CUtils::GetIconForPane( const unsigned char *png16, size_t png16Size,
         wxMemoryInputStream stream( data, dataSize );
         wxImage img( stream, wxBITMAP_TYPE_PNG );
         if( img.IsOk() ) {
+            CUtils::AdaptImageToAppearance( img );
             // same scaling treatment as the XPM variant: real alpha, then
             // high-quality rescale to the DPI-dependent image-list size
             CUtils::PrepareImageForRescale( img );
@@ -552,6 +553,44 @@ wxColour CUtils::VirtualItemColour()
 {
     // pure blue is unreadable on a dark background
     return wxSystemSettings::SelectLightDark( *wxBLUE, wxColour( 0x66, 0x99, 0xFF ) );
+}
+
+void CUtils::RecolorMonochromePixels( wxImage& img, const wxColour& target )
+{
+    if( !img.IsOk() )
+        return;
+
+    if( !img.HasAlpha() )
+        img.InitAlpha();
+
+    unsigned char *data = img.GetData();
+    const unsigned char *alpha = img.GetAlpha();
+    const int n = img.GetWidth() * img.GetHeight();
+    for( int i = 0; i < n; i++ ) {
+        if( alpha[i] == 0 ) continue;
+        const int r = data[3*i], g = data[3*i+1], b = data[3*i+2];
+        const int maxc = wxMax( r, wxMax( g, b ) );
+        const int minc = wxMin( r, wxMin( g, b ) );
+        if( maxc - minc <= 32 ) {	// monochrome artwork, not a colored icon
+            data[3*i]   = target.Red();
+            data[3*i+1] = target.Green();
+            data[3*i+2] = target.Blue();
+        }
+    }
+}
+
+void CUtils::AdaptImageToAppearance( wxImage& img )
+{
+    if( !img.IsOk() || !wxSystemSettings::GetAppearance().IsDark() )
+        return;
+
+    wxColour target = wxSystemSettings::GetColour( wxSYS_COLOUR_WINDOWTEXT );
+    // the system color is mapped by wx in dark mode, but stay safe if it is
+    // not: dark artwork on a dark background would be invisible again
+    if( target.Red() + target.Green() + target.Blue() < 384 )
+        target = wxColour( 0xE6, 0xE6, 0xE6 );
+
+    RecolorMonochromePixels( img, target );
 }
 
 void CUtils::SetThousandsSeparators()
