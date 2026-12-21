@@ -367,6 +367,11 @@ void CDialogExportData::OnOkClick( wxCommandEvent& WXUNUSED(event) )
 	wxFFileOutputStream output( fileName );
 	wxTextOutputStream fout( output );
 
+	// the text stream encodes as UTF-8; without a BOM spreadsheet programs
+	// read the file with the local code page and show non-Latin characters
+	// as garbage
+	fout << wxT("\uFEFF");
+
 	wxString separator = wxT(",");
 	if( m_SeparatorRadioBox->GetSelection() == 1 ) separator = wxT("\t");
 	if( m_SeparatorRadioBox->GetSelection() == 2 ) separator = wxT("|");
