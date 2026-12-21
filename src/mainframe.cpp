@@ -679,7 +679,7 @@ bool CMainFrame::Create( wxWindow* parent, wxWindowID id, const wxString& captio
     wxFrame::Create( parent, id, caption, pos, size, style );
 
     CreateControls();
-    SetIcon(GetIconResource(wxT("graphics/vvv32.xpm")));
+    SetIcons(GetIconBundle(wxT("graphics/vvv32.xpm")));
     Centre();
 ////@end CMainFrame creation
 
@@ -1208,20 +1208,22 @@ wxBitmap CMainFrame::GetBitmapResource( const wxString& name )
  * Get icon resources
  */
 
-wxIcon CMainFrame::GetIconResource( const wxString& name )
+wxIconBundle CMainFrame::GetIconBundle( const wxString& name )
 {
     // Icon retrieval
     wxUnusedVar(name);
+    wxIconBundle icons;
     if (name == _T("graphics/vvv32.xpm"))
     {
 #ifdef __WXMSW__
-		wxIcon icon( wxT("VVV_ICON") );
+        // the .ico resource contains several sizes: the bundle lets wx pick
+        // the right one for the window and for the taskbar
+        icons.AddIcon( wxT("VVV_ICON"), wxGetInstance() );
 #else
-        wxIcon icon(vvv32_xpm);
+        icons.AddIcon( wxIcon(vvv32_xpm) );
 #endif
-        return icon;
     }
-    return wxNullIcon;
+    return icons;
 }
 /*!
  * wxEVT_COMMAND_MENU_SELECTED event handler for ID_CATALOG_VOLUME

@@ -339,7 +339,7 @@ public:
     wxBitmap GetBitmapResource( const wxString& name );
 
     /// Retrieves icon resources
-    wxIcon GetIconResource( const wxString& name );
+    wxIconBundle GetIconBundle( const wxString& name );
 ////@end CMainFrame member function declarations
 
     /// Should we show tooltips?
