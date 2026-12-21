@@ -37,8 +37,10 @@ jobs:
       - name: Run helper tests
         run: |
           # the test executable needs the wxWidgets DLLs; prepend them without
-          # dropping the rest of PATH (ctest lives there)
-          $env:PATH = "${{ github.workspace }}\deps\wxWidgets-3.2.8-x64\lib\vc14x_x64_dll;$env:PATH"
+          # dropping the rest of PATH (ctest lives there). The folder is found
+          # by pattern so a wxWidgets upgrade does not break this step.
+          $wxLib = (Get-ChildItem "$env:GITHUB_WORKSPACE\deps\wxWidgets-*-x64\lib\vc14x_x64_dll" -Directory | Select-Object -First 1).FullName
+          $env:PATH = "$wxLib;$env:PATH"
           ctest --test-dir build-x64 -C Release --output-on-failure
 
       - name: Upload run-x64

@@ -490,7 +490,7 @@ if( BUILD_TESTING )
   add_executable( vvv_data_tests
       ${PROJECT_SOURCE_DIR}/tests/test_data_layer.cpp
       utils.cpp )
-  target_link_libraries( vvv_data_tests data_interface ibpp ${wxWidgets_LIBRARIES} )
+  target_link_libraries( vvv_data_tests data_interface ibpp ${wxWidgets_LIBRARIES} ${FB_LIB} )
   target_include_directories( vvv_data_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
   add_test( NAME vvv_data_layer COMMAND vvv_data_tests ${PROJECT_SOURCE_DIR}/VVV.fbk )
   if( WIN32 )
