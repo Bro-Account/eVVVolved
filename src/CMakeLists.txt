@@ -164,6 +164,10 @@ if( BUILD_TESTING )
   # the test source lives in tests/, the headers it checks in src/
   target_include_directories( vvv_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
   add_test( NAME vvv_helpers COMMAND vvv_tests )
+  if( WIN32 )
+    set_tests_properties( vvv_helpers PROPERTIES ENVIRONMENT_MODIFICATION
+        "PATH=path_list_prepend:${wxWidgets_LIB_DIR}" )
+  endif()
 endif()
 if( APPLE )
   # Firebird 5 runtime extracted from the official pkg by scripts/fetch-firebird.sh (x86_64: deps/fb5-x86_64)
@@ -479,3 +483,21 @@ if( APPLE )
   # must stay the last install rule: fixes library references, bundles wxWidgets/TagLib, signs
   install( CODE "execute_process( COMMAND ${PROJECT_SOURCE_DIR}/MACOSX_fixup_bundle.sh \"\${CMAKE_INSTALL_PREFIX}/VVV.app\" COMMAND_ERROR_IS_FATAL ANY )" )
 endif( APPLE )
+
+if( BUILD_TESTING )
+  # database-layer tests. They work on a disposable copy of the schema-25
+  # catalog, so the repository copy is never modified.
+  add_executable( vvv_data_tests
+      ${PROJECT_SOURCE_DIR}/tests/test_data_layer.cpp
+      utils.cpp )
+  target_link_libraries( vvv_data_tests data_interface ibpp ${wxWidgets_LIBRARIES} )
+  target_include_directories( vvv_data_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} )
+  add_test( NAME vvv_data_layer COMMAND vvv_data_tests ${PROJECT_SOURCE_DIR}/VVV.fbk )
+  if( WIN32 )
+    set_tests_properties( vvv_data_layer PROPERTIES ENVIRONMENT_MODIFICATION
+        "PATH=path_list_prepend:${wxWidgets_LIB_DIR};PATH=path_list_prepend:${VVV_FIREBIRD_ROOT};FIREBIRD=set:${VVV_FIREBIRD_ROOT}" )
+  else()
+    set_tests_properties( vvv_data_layer PROPERTIES ENVIRONMENT_MODIFICATION
+        "PATH=path_list_prepend:${VVV_FIREBIRD_ROOT}/lib;FIREBIRD=set:${VVV_FIREBIRD_ROOT}" )
+  endif()
+endif()
