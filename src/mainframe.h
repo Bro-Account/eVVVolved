@@ -155,6 +155,9 @@ public:
     /// wxEVT_CLOSE_WINDOW event handler for ID_MAIN_FRAME
     void OnCloseWindow( wxCloseEvent& event );
 
+    /// wxEVT_SYS_COLOUR_CHANGED: the system switched between light and dark
+    void OnSysColourChanged( wxSysColourChangedEvent& event );
+
     /// wxEVT_COMMAND_MENU_SELECTED event handler for wxID_NEW
     void OnNEWClick( wxCommandEvent& event );
 
@@ -540,6 +543,7 @@ private:
     wxColour m_FolderIconColor;
     // re-applies the folder icon color to the image lists of trees and list
     void UpdateTreeIcons();
+    void UpdateIconsForAppearance();
 
 	// pointers to some windows used in the main frame
 	CRightPaneList* m_listCtl;	// the list control

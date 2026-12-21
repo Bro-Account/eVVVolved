@@ -652,6 +652,8 @@ BEGIN_EVENT_TABLE( CMainFrame, wxFrame )
 
     EVT_BUTTON( ID_BUTTON_SEARCH, CMainFrame::OnButtonSearchClick )
 
+    EVT_SYS_COLOUR_CHANGED( CMainFrame::OnSysColourChanged )
+
 END_EVENT_TABLE()
 
 /*!
@@ -1263,6 +1265,27 @@ void CMainFrame::UpdateTreeIcons()
 		iml->Add( CUtils::GetIconForPane(deffile_16_png, sizeof(deffile_16_png), deffile_24_png, sizeof(deffile_24_png), deffile_32_png, sizeof(deffile_32_png), wxART_NORMAL_FILE, iconSize) );
 		lctl->AssignImageList( iml, wxIMAGE_LIST_SMALL );
 	}
+}
+
+// re-applies the artwork after an appearance change: the toolbar, tree and
+// list icons are recolored when they are loaded, so the existing ones must be
+// regenerated with the new dark/light state
+void CMainFrame::UpdateIconsForAppearance()
+{
+	UpdateTreeIcons();
+
+	if( m_ToolbarCtrl == NULL ) return;
+	struct { int id; const wxChar* name; } tools[] = {
+		{ wxID_NEW, wxT("graphics/tlb_new.xpm") },
+		{ wxID_OPEN, wxT("graphics/tlb_open.xpm") },
+		{ ID_CATALOG_VOLUME, wxT("graphics/tlb_catalog.png") },
+		{ ID_UP_ONE_FOLDER, wxT("graphics/tlb_up.xpm") },
+		{ ID_VIEW_PHYSICAL, wxT("graphics/tlb_physical.xpm") },
+		{ ID_VIEW_VIRTUAL, wxT("graphics/tlb_virtual.xpm") },
+		{ ID_VIEW_SEARCH, wxT("graphics/tlb_search.xpm") },
+	};
+	for( size_t i = 0; i < WXSIZEOF( tools ); i++ )
+		m_ToolbarCtrl->SetToolNormalBitmap( tools[i].id, GetBitmapResource( tools[i].name ) );
 }
 
 
@@ -3198,6 +3221,7 @@ void CMainFrame::CreateAppearanceButton(void) {
 		m_Appearance = ( m_Appearance + 1 ) % 3;
 		ApplyAppearance( m_Appearance );
 		UpdateAppearanceButton();
+		UpdateIconsForAppearance();
 		RefreshCurrentView();	// re-applies the item colors for the new appearance
 	} );
 	auto placeButton = [this]() {
@@ -3240,6 +3264,18 @@ void CMainFrame::RefreshCurrentView(void) {
 			ShowSearchView();
 			break;
 	}
+}
+
+void CMainFrame::OnSysColourChanged( wxSysColourChangedEvent& event ) {
+	// the system switched between light and dark (or changed colours): the
+	// artwork is recolored when it is loaded, so regenerate it. Ignored while
+	// the frame is still being built - applying the appearance in the
+	// constructor sends this event synchronously.
+	if( IsShown() ) {
+		UpdateIconsForAppearance();
+		RefreshCurrentView();
+	}
+	event.Skip();
 }
 
 void CMainFrame::OnButtonSearchClick( wxCommandEvent& WXUNUSED(event) ) {
@@ -3861,9 +3897,9 @@ void CMainFrame::OnPreferencesClick( wxCommandEvent& WXUNUSED(event) )
         m_AlternateRowColors = dlg.GetAlternateRowColors();
 		m_Appearance = dlg.GetAppearance();
 		m_FolderIconColor = dlg.GetFolderColor();
-		UpdateTreeIcons();
 		ApplyAppearance( m_Appearance );
 		UpdateAppearanceButton();
+		UpdateIconsForAppearance();	// appearance and folder color
 		RefreshCurrentView();	// if the user changes the columns to show
 	}
 
