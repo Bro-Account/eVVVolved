@@ -392,6 +392,7 @@ public:
     wxTextCtrl* m_SearchExtension;
     wxRadioBox* m_SearchRadioBox;
     wxButton* m_SearchButton;
+    wxStaticText* m_SearchDuration;  // elapsed time of the last search, next to the button
     wxRadioBox* m_DescriptionRadioBox;
     wxTextCtrl* m_SearchDescription;
 

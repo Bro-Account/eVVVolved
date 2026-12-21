@@ -68,6 +68,7 @@
 #include "wx/textdlg.h"
 #include "wx/busyinfo.h"
 #include "wx/artprov.h"
+#include "wx/stopwatch.h"
 #include <string.h>
 #include "vvv.h"
 #include "mainframe.h"
@@ -915,6 +916,7 @@ void CMainFrame::Init()
     m_SearchExtension = NULL;
     m_SearchRadioBox = NULL;
     m_SearchButton = NULL;
+    m_SearchDuration = NULL;
     m_DescriptionRadioBox = NULL;
     m_SearchDescription = NULL;
 
@@ -1146,7 +1148,11 @@ void CMainFrame::CreateControls()
 
 		m_SearchButton = new wxButton( m_SearchPanel, ID_BUTTON_SEARCH, _("Search"), wxDefaultPosition, wxDefaultSize, 0 );
 		m_SearchButton->SetDefault();
-		itemBoxSizer3->Add(m_SearchButton, 0, wxALIGN_LEFT|wxALL, FromDIP(5));
+		wxBoxSizer* itemBoxSizerSearchButton = new wxBoxSizer(wxHORIZONTAL);
+		itemBoxSizerSearchButton->Add(m_SearchButton, 0, wxALIGN_CENTER_VERTICAL);
+		m_SearchDuration = new wxStaticText( m_SearchPanel, wxID_STATIC, wxEmptyString, wxDefaultPosition, wxDefaultSize, 0 );
+		itemBoxSizerSearchButton->Add(m_SearchDuration, 0, wxALIGN_CENTER_VERTICAL|wxLEFT, FromDIP(8));
+		itemBoxSizer3->Add(itemBoxSizerSearchButton, 0, wxALIGN_LEFT|wxALL, FromDIP(5));
 
 		m_SearchPanel->Show( false );
 	}
@@ -3308,6 +3314,7 @@ void CMainFrame::OnButtonSearchClick( wxCommandEvent& WXUNUSED(event) ) {
 	}
 
 	SearchScope scope = (SearchScope) m_SearchRadioBox->GetSelection();
+	wxStopWatch searchWatch;
 	wxBusyCursor wait;
 	CRightPaneList* lctl = GetListControl();
 	
@@ -3407,6 +3414,11 @@ void CMainFrame::OnButtonSearchClick( wxCommandEvent& WXUNUSED(event) ) {
     }
 
     lctl->Show();
+
+	// time until the results are visible, including sorting and row colours;
+	// shown next to the search button for quick comparisons
+	if( m_SearchDuration != NULL )
+		m_SearchDuration->SetLabel( wxString::Format( wxT("%.3f s"), searchWatch.Time() / 1000.0 ) );
 
 	if( lctl->GetItemCount() == 0 ) {
 		CUtils::MsgInfo( _("The search did not find anything") );
