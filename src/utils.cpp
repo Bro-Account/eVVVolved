@@ -551,8 +551,11 @@ void CUtils::ApplyAppearance( int appearance )
 
 wxColour CUtils::VirtualItemColour()
 {
-    // pure blue is unreadable on a dark background
-    return wxSystemSettings::SelectLightDark( *wxBLUE, wxColour( 0x66, 0x99, 0xFF ) );
+    // pure blue is unreadable on a dark background. Written as an explicit
+    // check: older wxGTK 3.2 releases have no SelectLightDark().
+    if( wxSystemSettings::GetAppearance().IsDark() )
+        return wxColour( 0x66, 0x99, 0xFF );
+    return *wxBLUE;
 }
 
 void CUtils::RecolorMonochromePixels( wxImage& img, const wxColour& target )

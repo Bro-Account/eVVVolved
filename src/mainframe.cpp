@@ -3216,7 +3216,6 @@ void CMainFrame::CreateAppearanceButton(void) {
 	int widths[5] = { 200, 150, 250, -1, 44 };
 	m_StatusBar->SetFieldsCount( 5, widths );
 	m_AppearanceButton = new wxButton( m_StatusBar, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT | wxBORDER_NONE );
-	m_AppearanceButton->SetFont( m_AppearanceButton->GetFont().Scaled( 1.5f ) );
 	m_AppearanceButton->Bind( wxEVT_BUTTON, [this]( wxCommandEvent& ) {
 		m_Appearance = ( m_Appearance + 1 ) % 3;
 		ApplyAppearance( m_Appearance );
@@ -3226,7 +3225,13 @@ void CMainFrame::CreateAppearanceButton(void) {
 	} );
 	auto placeButton = [this]() {
 		wxRect r;
-		if( m_StatusBar->GetFieldRect( 4, r ) ) m_AppearanceButton->SetSize( r );
+		if( !m_StatusBar->GetFieldRect( 4, r ) ) return;
+		m_AppearanceButton->SetSize( r );
+		// the label is a single symbol: size it from the field height so it is
+		// never clipped at the bottom
+		wxFont font = m_AppearanceButton->GetFont();
+		font.SetPixelSize( wxSize( 0, wxMax( 8, ( r.GetHeight() * 3 ) / 5 ) ) );
+		m_AppearanceButton->SetFont( font );
 	};
 	m_StatusBar->Bind( wxEVT_SIZE, [placeButton]( wxSizeEvent& event ) { placeButton(); event.Skip(); } );
 	placeButton();
