@@ -1672,3 +1672,27 @@ msgstr "Versión de 64 bits para Windows (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\nLa compactación puede tardar varios minutos. La ventana puede parecer que no responde temporalmente; no cierre el programa hasta que finalice el proceso."
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld carpetas)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 carpeta)"
+
+msgid "File size: "
+msgstr "Tamaño del archivo: "
+
+msgid "Files"
+msgstr "Archivos"
+
+msgid "Folders"
+msgstr "Carpetas"
+
+msgid "Selected size: "
+msgstr "Tamaño seleccionado: "
+
+msgid "Selected: %ld of %ld"
+msgstr "Seleccionados: %ld de %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "La copia de seguridad ha fallado.\n\n"

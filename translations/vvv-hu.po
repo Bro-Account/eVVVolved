@@ -1642,3 +1642,27 @@ msgstr "64 bites Windows-verzió (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\nA tömörítés több percet is igénybe vehet. Az ablak ideiglenesre úgy tűnhet, hogy nem válaszol; kérjük, ne zárja be a programot, amíg a művelet be nem fejeződik."
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld mappa)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 mappa)"
+
+msgid "File size: "
+msgstr "Fájlméret: "
+
+msgid "Files"
+msgstr "Fájlok"
+
+msgid "Folders"
+msgstr "Mappák"
+
+msgid "Selected size: "
+msgstr "Kijelölt méret: "
+
+msgid "Selected: %ld of %ld"
+msgstr "Kijelölve: %ld / %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "A biztonsági mentés nem sikerült.\n\n"

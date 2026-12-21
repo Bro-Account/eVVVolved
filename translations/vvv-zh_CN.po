@@ -1595,3 +1595,27 @@ msgstr "Windows 64 位版本 (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\n压缩可能需要几分钟。窗口可能会暂时显示为无响应；在操作完成之前，请勿关闭程序。"
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld 个文件夹)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 个文件夹)"
+
+msgid "File size: "
+msgstr "文件大小: "
+
+msgid "Files"
+msgstr "文件"
+
+msgid "Folders"
+msgstr "文件夹"
+
+msgid "Selected size: "
+msgstr "所选大小: "
+
+msgid "Selected: %ld of %ld"
+msgstr "已选: %ld / %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "备份失败。\n\n"

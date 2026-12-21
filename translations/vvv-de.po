@@ -1655,3 +1655,27 @@ msgstr "Windows-64-Bit-Fortsetzung (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\nDie Komprimierung kann mehrere Minuten dauern. Das Fenster kann kurzzeitig als nicht reagierend erscheinen; bitte schließen Sie das Programm erst, wenn der Vorgang abgeschlossen ist."
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld Ordner)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 Ordner)"
+
+msgid "File size: "
+msgstr "Dateigröße: "
+
+msgid "Files"
+msgstr "Dateien"
+
+msgid "Folders"
+msgstr "Ordner"
+
+msgid "Selected size: "
+msgstr "Ausgewählte Größe: "
+
+msgid "Selected: %ld of %ld"
+msgstr "Ausgewählt: %ld von %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "Die Sicherung ist fehlgeschlagen.\n\n"

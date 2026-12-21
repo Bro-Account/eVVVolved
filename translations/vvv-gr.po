@@ -1644,3 +1644,27 @@ msgstr "64-bit έκδοση για Windows (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\nΗ συμπίεση μπορεί να διαρκέσει αρκετά λεπτά. Το παράθυρο μπορεί προσωρινά να φαίνεται ότι δεν αποκρίνεται· παρακαλώ μην κλείσετε το πρόγραμμα μέχρι να ολοκληρωθεί η διαδικασία."
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld φάκελοι)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 φάκελος)"
+
+msgid "File size: "
+msgstr "Μέγεθος αρχείου: "
+
+msgid "Files"
+msgstr "Αρχεία"
+
+msgid "Folders"
+msgstr "Φάκελοι"
+
+msgid "Selected size: "
+msgstr "Επιλεγμένο μέγεθος: "
+
+msgid "Selected: %ld of %ld"
+msgstr "Επιλεγμένα: %ld από %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "Η δημιουργία αντιγράφου ασφαλείας απέτυχε.\n\n"

@@ -1779,3 +1779,27 @@ msgstr "Windows 64 ビット版 (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\n圧縮には数分かかる場合があります。ウィンドウが一時的に応答しないように見えることがありますが、処理が完了するまでプログラムを閉じないでください。"
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld フォルダー)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 フォルダー)"
+
+msgid "File size: "
+msgstr "ファイルサイズ: "
+
+msgid "Files"
+msgstr "ファイル"
+
+msgid "Folders"
+msgstr "フォルダー"
+
+msgid "Selected size: "
+msgstr "選択サイズ: "
+
+msgid "Selected: %ld of %ld"
+msgstr "選択: %ld / %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "バックアップに失敗しました。\n\n"

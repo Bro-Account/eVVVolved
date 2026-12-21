@@ -1531,3 +1531,27 @@ msgstr "64-битна верзија за Windows (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\nКомпактирање може да траје неколико минута. Прозор може привремено да изгледа као да не реагује; молимо вас да не затварате програм док се операција не заврши."
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld фасцикли)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 фасцикла)"
+
+msgid "File size: "
+msgstr "Величина датотеке: "
+
+msgid "Files"
+msgstr "Датотеке"
+
+msgid "Folders"
+msgstr "Фасцикле"
+
+msgid "Selected size: "
+msgstr "Изабрана величина: "
+
+msgid "Selected: %ld of %ld"
+msgstr "Изабрано: %ld од %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "Прављење резервне копије није успело.\n\n"

@@ -1641,3 +1641,27 @@ msgstr "64-битова версия за Windows (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\nКомпактирането може да отнеме няколко минути. Прозорецът може временно да изглежда, че не отговаря; моля, не затваряйте програмата, докато процесът не приключи."
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld папки)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 папка)"
+
+msgid "File size: "
+msgstr "Размер на файла: "
+
+msgid "Files"
+msgstr "Файлове"
+
+msgid "Folders"
+msgstr "Папки"
+
+msgid "Selected size: "
+msgstr "Избран размер: "
+
+msgid "Selected: %ld of %ld"
+msgstr "Избрани: %ld от %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "Неуспешно създаване на резервно копие.\n\n"

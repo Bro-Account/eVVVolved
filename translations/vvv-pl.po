@@ -1668,3 +1668,27 @@ msgstr "Kontynuacja 64-bitowa dla Windows (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\nKompaktowanie może potrwać kilka minut. Okno może chwilowo wydawać się, że nie reaguje; proszę nie zamykać programu, aż operacja się zakończy."
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld folderów)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 folder)"
+
+msgid "File size: "
+msgstr "Rozmiar pliku: "
+
+msgid "Files"
+msgstr "Pliki"
+
+msgid "Folders"
+msgstr "Foldery"
+
+msgid "Selected size: "
+msgstr "Rozmiar zaznaczenia: "
+
+msgid "Selected: %ld of %ld"
+msgstr "Zaznaczono: %ld z %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "Kopia zapasowa nie powiodła się.\n\n"

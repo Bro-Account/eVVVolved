@@ -1643,3 +1643,27 @@ msgstr "64-bitna verzija za Windows (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\nSažimanje može potrajati nekoliko minuta. Prozor može privremeno izgledati kao da ne reagira; nemojte zatvarati program dok se postupak ne završi."
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld mapa)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 mapa)"
+
+msgid "File size: "
+msgstr "Veličina datoteke: "
+
+msgid "Files"
+msgstr "Datoteke"
+
+msgid "Folders"
+msgstr "Mape"
+
+msgid "Selected size: "
+msgstr "Odabrana veličina: "
+
+msgid "Selected: %ld of %ld"
+msgstr "Odabrano: %ld od %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "Izrada sigurnosne kopije nije uspjela.\n\n"

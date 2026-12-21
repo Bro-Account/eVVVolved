@@ -1544,3 +1544,27 @@ msgstr "64-бітна версія для Windows (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\nСтиснення може тривати кілька хвилин. Вікно може тимчасово здаватися, що не відповідає; будь ласка, не закривайте програму, доки операція не завершиться."
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld папок)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 папка)"
+
+msgid "File size: "
+msgstr "Розмір файлу: "
+
+msgid "Files"
+msgstr "Файли"
+
+msgid "Folders"
+msgstr "Папки"
+
+msgid "Selected size: "
+msgstr "Розмір вибраного: "
+
+msgid "Selected: %ld of %ld"
+msgstr "Вибрано: %ld з %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "Не вдалося створити резервну копію.\n\n"

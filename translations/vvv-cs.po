@@ -1673,3 +1673,27 @@ msgstr "64bitová verze pro Windows (VVV 2.0)"
 
 msgid "\n\nCompaction may take several minutes. The window may briefly appear unresponsive; please do not close the program until it finishes."
 msgstr "\n\nKomprimace může trvat několik minut. Okno může dočasně působit, že nereaguje; prosím nezavírejte program, dokud operace neskončí."
+
+msgid "(+ %ld folders)"
+msgstr "(+ %ld složek)"
+
+msgid "(+ 1 folder)"
+msgstr "(+ 1 složka)"
+
+msgid "File size: "
+msgstr "Velikost souboru: "
+
+msgid "Files"
+msgstr "Soubory"
+
+msgid "Folders"
+msgstr "Složky"
+
+msgid "Selected size: "
+msgstr "Vybraná velikost: "
+
+msgid "Selected: %ld of %ld"
+msgstr "Vybráno: %ld z %ld"
+
+msgid "The backup failed.\n\n"
+msgstr "Zálohování se nezdařilo.\n\n"
