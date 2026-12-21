@@ -6,7 +6,7 @@
 </HEAD><BODY>
 <UL>
 	<LI> <OBJECT type="text/sitemap">
-		<param name="Name" value="Welcome to VVV">
+		<param name="Name" value="Welcome to eVVVolved">
 		<param name="Local" value="welcome.htm">
 		</OBJECT>
 	<LI> <OBJECT type="text/sitemap">
@@ -34,7 +34,7 @@
 		<param name="Local" value="command_line_switches.htm">
 		</OBJECT>
 	<LI> <OBJECT type="text/sitemap">
-		<param name="Name" value="VVV Dialogs">
+		<param name="Name" value="eVVVolved Dialogs">
 		</OBJECT>
 	<UL>
 		<LI> <OBJECT type="text/sitemap">

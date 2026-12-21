@@ -7,7 +7,7 @@ Default topic=welcome.htm
 Display compile progress=No
 Full-text search=Yes
 Language=0x409 English (United States)
-Title=VVV Help
+Title=eVVVolved Help
 
 [WINDOWS]
 Help=,"vvv.hhc",,"welcome.htm",,,,,,0x2420,,0x380e,,,,,0,,,0
