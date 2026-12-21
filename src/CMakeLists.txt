@@ -426,9 +426,9 @@ if( WIN32 )
            DESTINATION . )
 
   # wxWidgets runtime: the prebuilt packages keep release and debug DLLs in the
-  # same folder; debug ones have '32ud' in their name.
+  # same folder; debug ones have 'ud' in their name (e.g. wxmsw34ud_core).
   file( GLOB VVV_WX_RUNTIME_DLLS "${wxWidgets_LIB_DIR}/*_vc14x*.dll" )
-  list( FILTER VVV_WX_RUNTIME_DLLS EXCLUDE REGEX "32ud" )
+  list( FILTER VVV_WX_RUNTIME_DLLS EXCLUDE REGEX "[0-9]+ud" )
   install( FILES ${VVV_WX_RUNTIME_DLLS} DESTINATION . )
 
   # Data files. The structure-update catalog at the repository root is the

@@ -7,7 +7,7 @@
 .DESCRIPTION
     Downloads (into deps\downloads\, kept as a cache) and unpacks:
 
-        wxWidgets 3.2.8  - prebuilt MSVC binaries from the wxWidgets GitHub
+        wxWidgets 3.4.0  - prebuilt MSVC binaries from the wxWidgets GitHub
                            release (headers + vc14x_x64 Dev import libraries +
                            ReleaseDLL binaries) -> deps\wxWidgets-3.2.8-x64
         Firebird  5.0.4  - the official Windows zip kit (runtime files) ->
@@ -45,13 +45,13 @@ $RepoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 if (-not $DepsDir) { $DepsDir = Join-Path $RepoRoot 'deps' }
 
 # --- versions and URLs ------------------------------------------------------
-$WX_VERSION       = '3.2.8'
+$WX_VERSION       = '3.4.0'
 $WX_BASE          = "https://github.com/wxWidgets/wxWidgets/releases/download/v$WX_VERSION"
-# SHA-1 checksums as published in the wxWidgets v3.2.8 release notes
+# SHA-256 digests published on the GitHub release assets
 $WX_ASSETS = @(
-    @{ Name = "wxWidgets-$WX_VERSION-headers.7z";            Sha1 = '86a2c99b4e9608b7cfc0b59e0f5a6d200a9d2541' },
-    @{ Name = "wxMSW-$WX_VERSION`_vc14x_x64_Dev.7z";         Sha1 = 'abf0be396b7648405883058090e4ad5f4d13918e' },
-    @{ Name = "wxMSW-$WX_VERSION`_vc14x_x64_ReleaseDLL.7z";  Sha1 = '2ad8fcc7bf28db8126eae55284eccbdfa7d02e27' }
+    @{ Name = "wxWidgets-$WX_VERSION-headers.7z";            Sha256 = 'e257354f1c813f06e8bc3c31d26654d45ba577d699e3ecd0a3dd06347601d597' },
+    @{ Name = "wxMSW-$WX_VERSION`_vc14x_x64_Dev.7z";         Sha256 = '7b662fce462b4e38f0de123224b1540bde744ad6f531c089ca363bde6ac2cec9' },
+    @{ Name = "wxMSW-$WX_VERSION`_vc14x_x64_ReleaseDLL.7z";  Sha256 = 'f1a64fb724899e4083c1f40016f6b310ac9c39c93cb193a28db513392a186594' }
 )
 
 $FB_VERSION   = '5.0.4'
@@ -140,13 +140,13 @@ Write-Host "Deps target: $DepsDir"
 # --- wxWidgets --------------------------------------------------------------
 if (-not $SkipWx) {
     $wxTarget = Join-Path $DepsDir "wxWidgets-$WX_VERSION-x64"
-    $wxMarker = Join-Path $wxTarget "lib\vc14x_x64_dll\wxbase32u.lib"
+    $wxMarker = Join-Path $wxTarget "lib\vc14x_x64_dll\wxbase34u.lib"
     if (Test-Path $wxMarker) {
         Write-Host "wxWidgets already present: $wxTarget"
     } else {
         foreach ($a in $WX_ASSETS) {
             $local = Join-Path $DownloadDir $a.Name
-            Get-RemoteFile -Url "$WX_BASE/$($a.Name)" -File $local -Algorithm SHA1 -ExpectedHash $a.Sha1 | Out-Null
+            Get-RemoteFile -Url "$WX_BASE/$($a.Name)" -File $local -Algorithm SHA256 -ExpectedHash $a.Sha256 | Out-Null
         }
         Write-Host "Extracting wxWidgets into $wxTarget"
         New-Item -ItemType Directory -Force -Path $wxTarget | Out-Null

@@ -6,8 +6,8 @@
 .DESCRIPTION
     Expects the dependency tree next to this script (or one directory above it):
 
-        deps\wxWidgets-3.2.8-x86
-        deps\wxWidgets-3.2.8-x64
+        deps\wxWidgets-3.4.0-x86
+        deps\wxWidgets-3.4.0-x64
         deps\taglib-install-x86
         deps\taglib-install-x64
         deps\firebird-5.0.4-x86
@@ -88,7 +88,7 @@ $Architectures = if ($Arch -eq 'all') { @('x86', 'x64') } else { @($Arch) }
 function Invoke-Build([string]$a) {
     $wxArch = if ($a -eq 'x86') { 'x86' } else { 'x64' }
     $wxLibSub = if ($a -eq 'x86') { 'vc14x_dll' } else { 'vc14x_x64_dll' }
-    $wxRoot = Join-Path $DepsDir "wxWidgets-3.2.8-$wxArch"
+    $wxRoot = Join-Path $DepsDir "wxWidgets-3.4.0-$wxArch"
     $wxLibDir = Join-Path $wxRoot "lib\$wxLibSub"
     $taglibRoot = Join-Path $DepsDir "taglib-install-$a"
     $taglibLib = Join-Path $taglibRoot 'lib\tag.lib'
