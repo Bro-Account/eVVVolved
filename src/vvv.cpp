@@ -321,6 +321,13 @@ bool CVvvApp::OnInit()
 	wxImage::AddHandler(new wxGIFHandler);
 #endif
 
+	// apply the saved appearance before the first window is created: on MSW
+	// wxWidgets has to know about dark mode before the main window exists
+	long appearance = 0;
+	if( wxConfigBase::Get() != NULL )
+		wxConfigBase::Get()->Read( wxT("/Settings/Appearance"), &appearance, 0 );
+	CUtils::ApplyAppearance( (int) appearance );
+
 	try {
         mainWindow = new CMainFrame( NULL, CMainFrame::ID_MAIN_FRAME );
 	}

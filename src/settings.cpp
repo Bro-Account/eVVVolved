@@ -331,8 +331,8 @@ void CDialogSettings::CreateControls()
     m_PasswordCtrl->SetValidator( wxGenericValidator(& m_Password) );
 ////@end CDialogSettings content construction
 
-#if wxCHECK_VERSION(3, 3, 0) && defined(__WXOSX__)
-    // light/dark appearance: wxApp::SetAppearance is only implemented for macOS (wxWidgets 3.3+).
+#if wxCHECK_VERSION(3, 3, 0)
+    // light/dark appearance: applied through CUtils::ApplyAppearance() (wxApp::SetAppearance, wxWidgets 3.3+).
     // Added outside the DialogBlocks section, into the General page before its spacer and "Change language" button.
     wxWindow* generalPage = GetBookCtrl()->GetPage(0);
     wxSizer* generalSizer = generalPage->GetSizer()->GetItem((size_t)0)->GetSizer();

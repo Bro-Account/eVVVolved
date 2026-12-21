@@ -31,6 +31,8 @@
 #include <wx/mstream.h>
 #include <wx/config.h>
 #include <wx/longlong.h>
+#include <wx/app.h>
+#include <wx/settings.h>
 
 // the folder line/fill masks live here (see GetFolderIconForPane)
 #include "graphics2/tree_png.inc"
@@ -533,6 +535,23 @@ wxColour CUtils::FolderIconColorFromConfig()
         }
     }
     return c;
+}
+
+void CUtils::ApplyAppearance( int appearance )
+{
+#if wxCHECK_VERSION(3, 3, 0)
+    static const wxApp::Appearance values[] = { wxApp::Appearance::System, wxApp::Appearance::Light, wxApp::Appearance::Dark };
+    if( appearance >= 0 && appearance < 3 )
+        wxTheApp->SetAppearance( values[appearance] );
+#else
+    wxUnusedVar( appearance );
+#endif
+}
+
+wxColour CUtils::VirtualItemColour()
+{
+    // pure blue is unreadable on a dark background
+    return wxSystemSettings::SelectLightDark( *wxBLUE, wxColour( 0x66, 0x99, 0xFF ) );
 }
 
 void CUtils::SetThousandsSeparators()

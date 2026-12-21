@@ -33,6 +33,7 @@
 #include <wx/image.h>
 #include <wx/bitmap.h>
 #include <wx/artprov.h>
+#include <wx/colour.h>
 #include <string>
 
 class wxMBConv;
@@ -139,6 +140,14 @@ public:
     // the folder icon color as stored in the configuration (reads
     // HKCU\Software\VVV\VVV/Settings/FolderColor; default = Explorer amber)
     static wxColour FolderIconColorFromConfig();
+
+    // applies the appearance setting (0 = system, 1 = light, 2 = dark) to the
+    // application; a no-op on wxWidgets versions without wxApp::SetAppearance
+    static void ApplyAppearance( int appearance );
+
+    // color used to highlight virtual items (entries without a physical
+    // counterpart): blue, or a lighter blue in dark mode
+    static wxColour VirtualItemColour();
 
     // add thousands separators to the input string that must reperesente an integer number
     static wxString AddThousandsSeparators( const wxString &s );

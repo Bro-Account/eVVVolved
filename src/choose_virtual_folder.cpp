@@ -61,6 +61,7 @@
 
 #include "choose_virtual_folder.h"
 #include "mytreeitemdata.h"
+#include "utils.h"
 #include "data_interface/virtual_paths.h"
 
 ////@begin XPM images
@@ -260,7 +261,7 @@ void CDialogChooseVirtualFolder::LoadVirtualTreeControl(void) {
 		if( pth.PhysPathID.IsNull() ) {
 			// this vistual path has been created by the user: it is not a physical path assigned to a virtual path
 			// show it in a different colour
-			tctl->SetItemTextColour( itemID, *wxBLUE );
+			tctl->SetItemTextColour( itemID, CUtils::VirtualItemColour() );
 		}
 		// sets the expanded images
 		tctl->SetItemImage( itemID, 1, wxTreeItemIcon_Expanded );
@@ -285,7 +286,7 @@ void CDialogChooseVirtualFolder::LoadVirtualFolderInTreeControl( wxTreeCtrl* tct
 		if( pth.PhysPathID.IsNull() ) {
 			// this vistual path has been created by the user: it is not a physical path assigned to a virtual path
 			// show it in a different colour
-			tctl->SetItemTextColour( itemID, *wxBLUE );
+			tctl->SetItemTextColour( itemID, CUtils::VirtualItemColour() );
 		}
 		// sets the expanded images
 		tctl->SetItemImage( itemID, 1, wxTreeItemIcon_Expanded );

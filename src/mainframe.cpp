@@ -1392,7 +1392,7 @@ void CMainFrame::LoadVirtualTreeControl(void) {
 		if( pth.PhysPathID.IsNull() ) {
 			// this vistual path has been created by the user: it is not a physical path assigned to a virtual path
 			// show it in a different colour
-			tctl->SetItemTextColour( itemID, *wxBLUE );
+			tctl->SetItemTextColour( itemID, CUtils::VirtualItemColour() );
 		}
 		// sets the expanded images
 		tctl->SetItemImage( itemID, 1, wxTreeItemIcon_Expanded );
@@ -1417,7 +1417,7 @@ void CMainFrame::LoadVirtualFolderInTreeControl( wxTreeCtrl* tctl, wxTreeItemId 
 		if( pth.PhysPathID.IsNull() ) {
 			// this vistual path has been created by the user: it is not a physical path assigned to a virtual path
 			// show it in a different colour
-			tctl->SetItemTextColour( itemID, *wxBLUE );
+			tctl->SetItemTextColour( itemID, CUtils::VirtualItemColour() );
 		}
 		// sets the expanded images
 		tctl->SetItemImage( itemID, 1, wxTreeItemIcon_Expanded );
@@ -2346,7 +2346,7 @@ void CMainFrame::CreateNewVirtualFolder( CNullableLong FatherID, wxString window
 	// adds the folder to the tree control
 	wxTreeItemId newItem = tctl->AppendItem( fatherItem, pth.PathName, 1, 2, 
 						new MyTreeItemData(pth.PathName, pth.PathID, pth.PhysPathID) );
-	tctl->SetItemTextColour( newItem, *wxBLUE );
+	tctl->SetItemTextColour( newItem, CUtils::VirtualItemColour() );
 	// sets the expanded images
 	tctl->SetItemImage( newItem, 1, wxTreeItemIcon_Expanded );
 	tctl->SetItemImage( newItem, 2, wxTreeItemIcon_SelectedExpanded );
@@ -3181,18 +3181,14 @@ void CMainFrame::HideSearchView(void) {
 	m_SearchPanel->Show( false );
 }
 
-// 0 = follow the system, 1 = light, 2 = dark; wxApp::SetAppearance is only implemented for macOS (wxWidgets 3.3+)
+// 0 = follow the system, 1 = light, 2 = dark
 void CMainFrame::ApplyAppearance( int appearance ) {
-#if wxCHECK_VERSION(3, 3, 0) && defined(__WXOSX__)
-	static const wxApp::Appearance values[] = { wxApp::Appearance::System, wxApp::Appearance::Light, wxApp::Appearance::Dark };
-	if( appearance >= 0 && appearance < 3 )
-		wxTheApp->SetAppearance( values[appearance] );
-#endif
+	CUtils::ApplyAppearance( appearance );
 }
 
 // a borderless button in an extra, last status bar field; a click cycles system -> light -> dark
 void CMainFrame::CreateAppearanceButton(void) {
-#if wxCHECK_VERSION(3, 3, 0) && defined(__WXOSX__)
+#if wxCHECK_VERSION(3, 3, 0) && ( defined(__WXOSX__) || defined(__WXMSW__) )
 	int widths[5] = { 200, 150, 250, -1, 44 };
 	m_StatusBar->SetFieldsCount( 5, widths );
 	m_AppearanceButton = new wxButton( m_StatusBar, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT | wxBORDER_NONE );
@@ -3201,6 +3197,7 @@ void CMainFrame::CreateAppearanceButton(void) {
 		m_Appearance = ( m_Appearance + 1 ) % 3;
 		ApplyAppearance( m_Appearance );
 		UpdateAppearanceButton();
+		RefreshCurrentView();	// re-applies the item colors for the new appearance
 	} );
 	auto placeButton = [this]() {
 		wxRect r;
@@ -3465,7 +3462,7 @@ int CMainFrame::AddRowToVirtualListControl( wxListCtrl* lctl, bool isFolder, wxS
 		AddAudioMetatataToListControl( fam, lctl, i, 6 );
 		itemData->AddAudioMetadata( fam );
 	}
-	if( physicalPath.empty() ) lctl->SetItemTextColour( i, *wxBLUE );
+	if( physicalPath.empty() ) lctl->SetItemTextColour( i, CUtils::VirtualItemColour() );
 
 	return i;
 }
