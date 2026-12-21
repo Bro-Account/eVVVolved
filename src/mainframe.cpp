@@ -3216,23 +3216,30 @@ void CMainFrame::CreateAppearanceButton(void) {
 	int widths[5] = { 200, 150, 250, -1, 44 };
 	m_StatusBar->SetFieldsCount( 5, widths );
 	m_AppearanceButton = new wxButton( m_StatusBar, wxID_ANY, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxBU_EXACTFIT | wxBORDER_NONE );
-	m_AppearanceButton->Bind( wxEVT_BUTTON, [this]( wxCommandEvent& ) {
-		m_Appearance = ( m_Appearance + 1 ) % 3;
-		ApplyAppearance( m_Appearance );
-		UpdateAppearanceButton();
-		UpdateIconsForAppearance();
-		RefreshCurrentView();	// re-applies the item colors for the new appearance
-	} );
+
 	auto placeButton = [this]() {
 		wxRect r;
 		if( !m_StatusBar->GetFieldRect( 4, r ) ) return;
 		m_AppearanceButton->SetSize( r );
 		// the label is a single symbol: size it from the field height so it is
-		// never clipped at the bottom
+		// never clipped, and scale it per symbol because the glyphs have very
+		// different ink sizes in the same font (the crescent is much smaller
+		// than the sun)
+		static const double symbolScale[] = { 1.2, 1.0, 1.3 };	// system, light, dark
+		const int mode = ( m_Appearance >= 0 && m_Appearance < 3 ) ? m_Appearance : 0;
 		wxFont font = m_AppearanceButton->GetFont();
-		font.SetPixelSize( wxSize( 0, wxMax( 8, ( r.GetHeight() * 3 ) / 5 ) ) );
+		font.SetPixelSize( wxSize( 0, wxRound( r.GetHeight() * 3.0 / 5.0 * symbolScale[mode] ) ) );
 		m_AppearanceButton->SetFont( font );
 	};
+
+	m_AppearanceButton->Bind( wxEVT_BUTTON, [this, placeButton]( wxCommandEvent& ) {
+		m_Appearance = ( m_Appearance + 1 ) % 3;
+		ApplyAppearance( m_Appearance );
+		UpdateAppearanceButton();
+		placeButton();	// the symbols need different sizes
+		UpdateIconsForAppearance();
+		RefreshCurrentView();	// re-applies the item colors for the new appearance
+	} );
 	m_StatusBar->Bind( wxEVT_SIZE, [placeButton]( wxSizeEvent& event ) { placeButton(); event.Skip(); } );
 	placeButton();
 	UpdateAppearanceButton();
