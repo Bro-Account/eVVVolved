@@ -103,12 +103,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "The VVV Team"
             VALUE "FileDescription", "eVVVolved (Virtual Volumes View): an application to catalog removable disks"
-            VALUE "FileVersion", "2, 0, 0, 0"
+            VALUE "FileVersion", "2, 1, 0, 0"
             VALUE "InternalName", "eVVVolved"
             VALUE "LegalCopyright", "Copyright (C) 2007-2026 The VVV Team"
             VALUE "OriginalFilename", "vvv.rc"
             VALUE "ProductName", "eVVVolved"
-            VALUE "ProductVersion", "2, 0, 0, 0"
+            VALUE "ProductVersion", "2, 1, 0, 0"
         END
     END
     BLOCK "VarFileInfo"
