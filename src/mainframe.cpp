@@ -1229,10 +1229,24 @@ wxIcon CMainFrame::GetIconResource( const wxString& name )
 
 void CMainFrame::OnCatalogVolumeClick( wxCommandEvent& WXUNUSED(event) )
 {
+	// the tree is rebuilt after the dialog: remember the current selection so
+	// it can be restored if the user closes the dialog without cataloging
+	int64_t selectedVolumeID = -1;
+	wxTreeCtrl* tctl = GetTreePhysicalControl();
+	if( tctl != NULL && tctl->GetSelection().IsOk() ) {
+		MyTreeItemData* itemData = (MyTreeItemData*) tctl->GetItemData( tctl->GetSelection() );
+		if( itemData != NULL && itemData->IsVolume() )
+			selectedVolumeID = itemData->GetVolumeID();
+	}
+
     CDialogCatalogVolume dialog( this );
 	dialog.SetCatalogAudioMetadata( m_CatalogAudioMetadata );
     dialog.ShowModal();
 	LoadTreeControl();
+
+	// select the new volume, or the previous selection if none was cataloged
+	int64_t volumeID = dialog.GetCatalogedVolumeID();
+	SelectVolumeInTreeControl( GetTreePhysicalControl(), volumeID > 0 ? volumeID : selectedVolumeID );
 }
 
 
@@ -1292,6 +1306,30 @@ void CMainFrame::LoadTreeControl(void) {
 	while( !vol.IsEOF() ) {
 		LoadVolumeInTreeControl( vol, tctl, rootID );
 		vol.DBNextRow();
+	}
+}
+
+
+// selects a volume in the physical tree, scrolling it into view. Used after
+// LoadTreeControl() rebuilt the whole tree: the rebuild loses the selection.
+void CMainFrame::SelectVolumeInTreeControl( wxTreeCtrl* tctl, int64_t volumeID ) {
+
+	if( tctl == NULL || volumeID <= 0 )
+		return;
+
+	wxTreeItemId rootID = tctl->GetRootItem();
+	if( !rootID.IsOk() )
+		return;
+
+	// the volumes are the children of the (hidden) root item
+	wxTreeItemIdValue cookie;
+	for( wxTreeItemId item = tctl->GetFirstChild( rootID, cookie ); item.IsOk(); item = tctl->GetNextChild( rootID, cookie ) ) {
+		MyTreeItemData* itemData = (MyTreeItemData*) tctl->GetItemData( item );
+		if( itemData != NULL && itemData->IsVolume() && itemData->GetVolumeID() == volumeID ) {
+			tctl->SelectItem( item );	// fills the right pane (selection event)
+			tctl->EnsureVisible( item );
+			return;
+		}
 	}
 }
 
@@ -5060,7 +5098,8 @@ void CMainFrame::OnUpdateVolumeClick( wxCommandEvent& WXUNUSED(event) )
 	dialog.SetVolumeData( volumeName, volumeID, itemData->GetPhysicalPath() );
     if( dialog.ShowModal() == wxID_OK ) {
 		LoadTreeControl();
-		DeleteAllListControlItems();
+		// the tree has been rebuilt: select the updated volume again
+		SelectVolumeInTreeControl( GetTreePhysicalControl(), volumeID );
 	}
 }
 

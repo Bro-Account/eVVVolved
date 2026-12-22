@@ -125,6 +125,10 @@ public:
     /// wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_BUTTON_CATALOG
     void OnButtonCatalogClick( wxCommandEvent& event );
 
+    /// ID of the last cataloged volume (-1 if none): the main frame uses it
+    /// to select the new volume again after rebuilding the tree
+    int64_t GetCatalogedVolumeID() const { return m_CatalogedVolumeID; }
+
     /// vetoes window close while a catalog scan is running
     void OnClose( wxCloseEvent& event );
 
@@ -181,6 +185,9 @@ private:
 
 	bool m_CatalogAudioMetadata;
 	bool m_Scanning;
+
+	// ID of the last cataloged volume, -1 until one is cataloged
+	int64_t m_CatalogedVolumeID;
 
 };
 
