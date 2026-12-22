@@ -46,6 +46,8 @@
 
 #include "window_position.h"
 
+class CCatalogVolumeFunctions;
+
 /*!
  * Forward declarations
  */
@@ -103,6 +105,10 @@ public:
     /// wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_BUTTON_UPDATE
     void OnButtonUpdateClick( wxCommandEvent& event );
 
+    /// wxEVT_COMMAND_BUTTON_CLICKED event handler for wxID_CANCEL:
+    /// closes the dialog, or asks the running scan to stop
+    void OnCloseClick( wxCommandEvent& event );
+
     /// vetoes window close while a volume update is running
     void OnClose( wxCloseEvent& event );
 
@@ -155,6 +161,10 @@ private:
 
 	bool m_CatalogAudioMetadata;
 	bool m_Scanning;
+
+	// the scan running while the controls are disabled, NULL otherwise:
+	// the close button asks it to stop
+	CCatalogVolumeFunctions* m_ScanFunctions;
 };
 
 #endif

@@ -92,6 +92,7 @@ BEGIN_EVENT_TABLE( CDialogCatalogVolume, wxDialog )
 
     EVT_BUTTON( wxID_HELP, CDialogCatalogVolume::OnHelpClick )
     EVT_BUTTON( ID_BUTTON_CATALOG, CDialogCatalogVolume::OnButtonCatalogClick )
+    EVT_BUTTON( wxID_CANCEL, CDialogCatalogVolume::OnCloseClick )
     EVT_CLOSE( CDialogCatalogVolume::OnClose )
 ////@end CDialogCatalogVolume event table entries
 
@@ -164,6 +165,7 @@ void CDialogCatalogVolume::Init()
 	m_CatalogAudioMetadata = true;
 	m_Scanning = false;
 	m_CatalogedVolumeID = -1;
+	m_ScanFunctions = NULL;
 }
 /*!
  * Control creation for Dialog
@@ -311,11 +313,20 @@ void CDialogCatalogVolume::OnButtonCatalogClick( wxCommandEvent& WXUNUSED(event)
 
 	// creates an object that will be used to catalog data
 	CCatalogVolumeFunctions cvf( m_CurrentFolder, m_CatalogAudioMetadata );
+	m_ScanFunctions = &cvf;
 	try {
 		m_CatalogedVolumeID = cvf.CatalogVolume( path, vn );
 	}
+	catch( CCatalogCancelled& ) {
+		// the user stopped the scan: its transaction has been rolled back
+		m_ScanFunctions = NULL;
+		EnableDisableControls( true );
+		m_CurrentFolder->SetLabel( wxEmptyString );
+		return;
+	}
 	catch( CDataErrorException& e ) {
 		// re-enable the controls for every error: the dialog must stay closable
+		m_ScanFunctions = NULL;
 		EnableDisableControls( true );
 		if( e.GetErrorCause() == CDataErrorException::ecUnique ) {
 			CUtils::MsgErr( _("This volume name is already present in the database") );
@@ -324,9 +335,11 @@ void CDialogCatalogVolume::OnButtonCatalogClick( wxCommandEvent& WXUNUSED(event)
 		throw;
 	}
 	catch( ... ) {
+		m_ScanFunctions = NULL;
 		EnableDisableControls( true );
 		throw;
 	}
+	m_ScanFunctions = NULL;
 
 	EnableDisableControls( true );
 
@@ -382,10 +395,22 @@ void CDialogCatalogVolume::EnableDisableControls( bool enabled ) {
 	m_VolumeBrowse->Enable( enabled );
 	m_HelpButton->Enable( enabled );
 	m_CatalogButton->Enable( enabled );
-	m_CloseButton->Enable( enabled );
+	// the close button stays enabled while scanning: it asks the scan to stop
+	m_CloseButton->Enable( true );
+	m_CloseButton->SetLabel( enabled ? _("&Close") : _("Cancel") );
 #ifdef __WXMSW__
 	m_GetVolumeNameButton->Enable( enabled );
 #endif
+}
+
+void CDialogCatalogVolume::OnCloseClick( wxCommandEvent& WXUNUSED(event) ) {
+	if( m_Scanning ) {
+		// the scan notices the request at its next check and rolls back
+		if( m_ScanFunctions != NULL )
+			m_ScanFunctions->RequestCancel();
+		return;
+	}
+	EndModal( wxID_CANCEL );
 }
 
 void CDialogCatalogVolume::OnClose( wxCloseEvent& event ) {

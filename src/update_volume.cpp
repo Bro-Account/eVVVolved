@@ -80,6 +80,7 @@ BEGIN_EVENT_TABLE( CDialogUpdateVolume, wxDialog )
     EVT_BUTTON( ID_VOLUME_BROWSE, CDialogUpdateVolume::OnVolumeBrowseClick )
     EVT_BUTTON( wxID_HELP, CDialogUpdateVolume::OnHelpClick )
     EVT_BUTTON( ID_BUTTON_UPDATE, CDialogUpdateVolume::OnButtonUpdateClick )
+    EVT_BUTTON( wxID_CANCEL, CDialogUpdateVolume::OnCloseClick )
     EVT_CLOSE( CDialogUpdateVolume::OnClose )
 ////@end CDialogUpdateVolume event table entries
 
@@ -162,6 +163,7 @@ void CDialogUpdateVolume::Init()
 ////@end CDialogUpdateVolume member initialisation
 	m_CatalogAudioMetadata = true;
 	m_Scanning = false;
+	m_ScanFunctions = NULL;
 	m_VolumeID = -1;
 }
 
@@ -286,15 +288,25 @@ void CDialogUpdateVolume::OnButtonUpdateClick( wxCommandEvent& WXUNUSED(event) )
 
 	// creates an object that will be used to catalog data
 	CCatalogVolumeFunctions cvf( m_CurrentFolder, m_CatalogAudioMetadata );
+	m_ScanFunctions = &cvf;
 	try {
 		cvf.UpdateVolume( path, m_VolumeID );
+	}
+	catch( CCatalogCancelled& ) {
+		// the user stopped the scan: its transaction has been rolled back
+		m_ScanFunctions = NULL;
+		EnableDisableControls( true );
+		m_CurrentFolder->SetLabel( wxEmptyString );
+		return;
 	}
 	catch( ... ) {
 		// UpdateVolume rolls its transaction back; re-enable this dialog so it
 		// can be closed and the error reported normally.
+		m_ScanFunctions = NULL;
 		EnableDisableControls( true );
 		throw;
 	}
+	m_ScanFunctions = NULL;
 
 	EnableDisableControls( true );
 
@@ -324,7 +336,19 @@ void CDialogUpdateVolume::EnableDisableControls( bool enabled ) {
 	m_VolumeBrowse->Enable( enabled );
 	m_HelpButton->Enable( enabled );
 	m_UpdateButton->Enable( enabled );
-	m_CloseButton->Enable( enabled );
+	// the close button stays enabled while scanning: it asks the scan to stop
+	m_CloseButton->Enable( true );
+	m_CloseButton->SetLabel( enabled ? _("&Close") : _("Cancel") );
+}
+
+void CDialogUpdateVolume::OnCloseClick( wxCommandEvent& WXUNUSED(event) ) {
+	if( m_Scanning ) {
+		// the scan notices the request at its next check and rolls back
+		if( m_ScanFunctions != NULL )
+			m_ScanFunctions->RequestCancel();
+		return;
+	}
+	EndModal( wxID_CANCEL );
 }
 
 void CDialogUpdateVolume::OnClose( wxCloseEvent& event ) {

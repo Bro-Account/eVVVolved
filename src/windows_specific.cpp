@@ -128,6 +128,7 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxS
 		statText->SetLabel( path );
 		wxTheApp->Yield();
 	}
+	CheckCancel();
 
 	if( doUpdate ) {
 		// fill the map object with the content of the current folder
@@ -149,6 +150,15 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxS
 	const wxString findPath = GetFindFirstPath( winPath );
 	WIN32_FIND_DATAW ffd;
 	HANDLE sh = FindFirstFileW( findPath.wc_str(), &ffd );
+
+	// closes the find handle when leaving the function for any reason: the
+	// scan can throw (e.g. when the user cancels it)
+	struct CFindHandleCloser {
+		HANDLE m_Handle;
+		explicit CFindHandleCloser( HANDLE h ) : m_Handle( h ) {}
+		~CFindHandleCloser() { if( m_Handle != INVALID_HANDLE_VALUE ) FindClose( m_Handle ); }
+	} closer( sh );
+
 	if( sh == INVALID_HANDLE_VALUE && GetLastError() != ERROR_FILE_NOT_FOUND ) {
 		// Unreadable folder: do not treat it as empty, the deletion pass below
 		// would remove all of its cataloged entries. Keep them untouched.
@@ -158,6 +168,8 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxS
 	}
 	if( sh != INVALID_HANDLE_VALUE ) {
 		do {
+			CheckCancel();
+
 			const wxString name( ffd.cFileName );
 			if( name == wxT(".") || name == wxT("..") )
 				continue;
@@ -234,11 +246,11 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxS
 			}
 		} while( FindNextFileW( sh, &ffd ) );
 	}
-	FindClose( sh );
 
 	// scan the map looking for files to be deleted
 	ffi = folderFiles.begin();
 	while( ffi != folderFiles.end() ) {
+		CheckCancel();
 		if( !ffi->second.IsStillThere && !ffi->second.IsFolder ) {
 			// we need to delete this file
 			CFiles file;
@@ -252,6 +264,7 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolderWindows( CBaseDB* db, wxS
 	// scan the map looking for folders to be deleted
 	ffi = folderFiles.begin();
 	while( ffi != folderFiles.end() ) {
+		CheckCancel();
 		if( !ffi->second.IsStillThere && ffi->second.IsFolder ) {
 			// we need to delete this folder
 			CPaths path;

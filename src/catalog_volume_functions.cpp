@@ -74,6 +74,7 @@ CCatalogVolumeFunctions::CCatalogVolumeFunctions( wxStaticText *statText, bool c
 {
 	this->statText = statText;
 	m_CatalogAudioMetadata = catalogAudioMetadata;
+	m_CancelRequested = false;
 }
 
 CCatalogVolumeFunctions::~CCatalogVolumeFunctions(void)
@@ -138,6 +139,11 @@ int64_t CCatalogVolumeFunctions::CatalogVolume( wxString volumePath, wxString vo
 }
 
 
+void CCatalogVolumeFunctions::CheckCancel() {
+	if( m_CancelRequested )
+		throw CCatalogCancelled();
+}
+
 void CCatalogVolumeFunctions::CatalogUpdateSingleFolder( CBaseDB* db, wxString path, int64_t VolumeID, CNullableLong PathID, CNullableLong& FatherID, CFiles* PathFile  ) {
 	bool doUpdate = (!PathID.IsNull());	// true if we must update the folder, false if we must catalog it
 
@@ -152,6 +158,7 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolder( CBaseDB* db, wxString p
 		statText->SetLabel( path );
 		wxTheApp->Yield();
 	}
+	CheckCancel();
 
 	if( doUpdate ) {
 		// fill the map object with the content of the current folder
@@ -178,6 +185,7 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolder( CBaseDB* db, wxString p
 		return;
 	bool cont = dir.GetFirst(&fileName, wxT(""), wxDIR_FILES );
 	while( cont ) {
+		CheckCancel();
 
 		// see if the file is already present
 		// if we are cataloging the folder the map object is empty so we always add
@@ -220,6 +228,7 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolder( CBaseDB* db, wxString p
 	// scan the map looking for files to be deleted
 	ffi = folderFiles.begin();
 	while( ffi != folderFiles.end() ) {
+		CheckCancel();
 		if( !ffi->second.IsStillThere && !ffi->second.IsFolder ) {
 			// we need to delete this file
 			CFiles file;
@@ -255,6 +264,7 @@ void CCatalogVolumeFunctions::CatalogUpdateSingleFolder( CBaseDB* db, wxString p
 	// scan the map looking for folders to be deleted
 	ffi = folderFiles.begin();
 	while( ffi != folderFiles.end() ) {
+		CheckCancel();
 		if( !ffi->second.IsStillThere && ffi->second.IsFolder ) {
 			// we need to delete this folder
 			CPaths path;
