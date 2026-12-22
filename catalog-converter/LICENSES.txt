@@ -1,0 +1,12 @@
+VVV catalog converter - license notes
+=====================================
+
+The converter scripts (convert-old-catalog.cmd / .ps1) are part of
+VVV / eVVVolved and are distributed under the GNU General Public License
+version 2 - see COPYING.
+
+The bundled Firebird 2.5 and Firebird 5 engines are distributed under the
+Initial Developer's Public License (IDPL) and the InterBase Public License
+(IPL):
+  firebird-2.5\IDPLicense.txt, firebird-2.5\IPLicense.txt
+  firebird-5\IDPLicense.txt,   firebird-5\IPLicense.txt
