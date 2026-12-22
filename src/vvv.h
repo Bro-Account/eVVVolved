@@ -129,9 +129,20 @@ public:
 
 private:
 
-	// update a volume without user interface, return 0 if OK
-	// open the catalog, update the volume and return
-	int UpdateVolume( wxString catalogName, wxString volumeName, wxString volumePath );
+	// the commands available from the command line (no GUI)
+	enum CliCommand {
+		cliNoCommand,		// start the GUI
+		cliUpdateVolume,
+		cliCatalogVolume
+	};
+
+	// runs the command given on the command line, returns the exit code
+	int RunCliCommand();
+	// the single commands, each returns the exit code
+	int CliUpdateVolume();
+	int CliCatalogVolume();
+	// prints the result line of a catalog/update scan
+	static void PrintScanCounts( const wxString& title, long added, long updated, long deleted, long deletedFolders, long unchanged );
 
 	// pointer to the main frame of the program
 	CMainFrame* mainWindow;
@@ -147,10 +158,15 @@ private:
 	// name of the default folder when creating a new catalog. Used for the portable version.
 	wxString m_DefaultDataFolder;
 
-	// used for running the program in command line mode (no GUI)
-	bool m_CLIUpdate;	// true if we must update a catalog in command line mode
-	wxString m_VolumeName;	// volume name for the command line action. Currently the only one is "Update"
-	wxString m_VolumePath;	// path of the physical volume in the file system
+	// the command given on the command line, cliNoCommand starts the GUI
+	CliCommand m_CliCommand;
+	// parameters of the command
+	wxString m_CliVolumeName;
+	wxString m_CliVolumePath;
+	bool m_CliNoAudio;
+	// >= 0: do not start the GUI (help, version or command-line error),
+	// exit with this code instead
+	int m_CliEarlyExitCode;
 
 
 	// help controller

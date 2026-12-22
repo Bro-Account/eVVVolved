@@ -75,6 +75,7 @@ CCatalogVolumeFunctions::CCatalogVolumeFunctions( wxStaticText *statText, bool c
 	this->statText = statText;
 	m_CatalogAudioMetadata = catalogAudioMetadata;
 	m_CancelRequested = false;
+	nUpdatedFiles = nAddedFiles = nDeletedFiles = nDeletedFolders = nUnchangedFiles = 0;
 }
 
 CCatalogVolumeFunctions::~CCatalogVolumeFunctions(void)
@@ -116,7 +117,7 @@ int64_t CCatalogVolumeFunctions::CatalogVolume( wxString volumePath, wxString vo
 			throw;
 	}
 
-	nUpdatedFiles = nAddedFiles = nDeletedFiles = nUnchangedFiles = 0;
+	nUpdatedFiles = nAddedFiles = nDeletedFiles = nDeletedFolders = nUnchangedFiles = 0;
 
 	// catalogs the folders
 	CNullableLong FatherID;

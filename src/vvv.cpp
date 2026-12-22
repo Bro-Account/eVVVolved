@@ -68,6 +68,12 @@
 #include "data_interface/data_error.h"
 #include "chooselang.h"
 
+#ifdef __WXMSW__
+#include "wx/msw/wrapwin.h"
+#include "windows_specific.h"
+#include <stdio.h>
+#endif
+
 ////@begin XPM images
 ////@end XPM images
 
@@ -99,9 +105,52 @@ END_EVENT_TABLE()
 
 static const wxCmdLineEntryDesc g_cmdLineDesc[] = 
 {
-	{ wxCMD_LINE_PARAM, NULL, NULL, "input catalog", wxCMD_LINE_VAL_STRING, wxCMD_LINE_PARAM_OPTIONAL },
+	{ wxCMD_LINE_SWITCH, "h", "help", "shows this help message", wxCMD_LINE_VAL_NONE, wxCMD_LINE_OPTION_HELP },
+	{ wxCMD_LINE_SWITCH, NULL, "version", "shows the program version", wxCMD_LINE_VAL_NONE, 0 },
+	{ wxCMD_LINE_OPTION, "s", "settings", "uses this INI file to store the settings instead of the default location", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_OPTION, "d", "data-folder", "default folder for the file dialogs", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_SWITCH, NULL, "no-audio", "does not catalog audio metadata (catalog and update commands)", wxCMD_LINE_VAL_NONE, 0 },
+	{ wxCMD_LINE_OPTION, NULL, "name", "volume name for the catalog command (default: the volume label)", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_PARAM, NULL, NULL, "command and its parameters, or a catalog to open", wxCMD_LINE_VAL_STRING, wxCMD_LINE_PARAM_OPTIONAL | wxCMD_LINE_PARAM_MULTIPLE },
 	{ wxCMD_LINE_NONE }
 };
+
+#ifdef __WXMSW__
+// The program is a GUI subsystem executable: when it is started from a
+// console it has no console of its own, so attach to the parent one to make
+// the output of the command-line commands visible. If the output is already
+// redirected, keep the redirection.
+static void AttachToParentConsole() {
+	const HANDLE out = GetStdHandle( STD_OUTPUT_HANDLE );
+	if( out != NULL && out != INVALID_HANDLE_VALUE )
+		return;
+	if( !AttachConsole( ATTACH_PARENT_PROCESS ) )
+		return;
+	FILE* f = NULL;
+	freopen_s( &f, "CONOUT$", "w", stdout );
+	freopen_s( &f, "CONOUT$", "w", stderr );
+}
+#endif
+
+// default name for a new volume: the volume label on Windows, the last part
+// of the path elsewhere
+static wxString DefaultVolumeName( const wxString& path ) {
+#ifdef __WXMSW__
+	wxString winPath = path;
+	if( !winPath.EndsWith( wxT("\\") ) )
+		winPath += wxT("\\");
+	const wxString label = GetVolumeName( winPath );
+	if( !label.empty() )
+		return label;
+#endif
+	wxString clean = path;
+	while( clean.length() > 1 && clean.EndsWith( wxFileName::GetPathSeparator() ) )
+		clean.RemoveLast();
+	wxString name = wxFileName( clean ).GetName();
+	if( name.empty() )
+		name = clean;
+	return name;
+}
 
 
 /*!
@@ -121,6 +170,7 @@ void CVvvApp::Init()
 {
 ////@begin CVvvApp member initialisation
 ////@end CVvvApp member initialisation
+	mainWindow = NULL;
 }
 /*!
  * Initialisation for CVvvApp
@@ -158,52 +208,121 @@ bool CVvvApp::OnInit()
 	m_HelpController->Initialize( CUtils::GetHelpFileName() );
 
 	// parse the command line
-	// available command line options:
-	// -s <file name>
-	//    specifies the name of a file used to store the program's settings. Used to make VVV a portable app. If relative it is relative to the exe location.
-	// -d <folder name>
-	//    specifies the default folder when creating a new catalog. Used to make VVV a portable app. If relative it is relative to the exe location.
-	// -u
-	//    update a volume in command line mode, no GUI
-	// -v <volume name>
-	//    name of the volume to be updated
-	// -vp <volume path>
-	//    specifies the path of the volume in the file system. If relative it is relative to the exe location.
 	m_CatalogName = wxEmptyString;
 	m_SettingsFileName = wxEmptyString;
-	m_CLIUpdate = false;
-	m_VolumeName = wxEmptyString;
-	m_VolumePath = wxEmptyString;
+	m_DefaultDataFolder = wxEmptyString;
+	m_CliCommand = cliNoCommand;
+	m_CliVolumeName = wxEmptyString;
+	m_CliVolumePath = wxEmptyString;
+	m_CliNoAudio = false;
+	m_CliEarlyExitCode = -1;	// no early exit: start the GUI
+
+#ifdef __WXMSW__
+	// this is a GUI subsystem executable: when started from a console, borrow
+	// its console so the output of the command line commands is visible
+	AttachToParentConsole();
+#endif
+
 	wxCmdLineParser cmdParser( g_cmdLineDesc, argc, argv );
-	cmdParser.AddOption( wxT("s"), wxT("SettingsFile") );
-	cmdParser.AddOption( wxT("d"), wxT("DefaultDataFolder") );
-	cmdParser.AddSwitch( wxT("u"), wxT("UpdateFromCommandLine") );
-	cmdParser.AddOption( wxT("v"), wxT("VolumeName") );
-	cmdParser.AddOption( wxT("vp"), wxT("VolumePath") );
+	cmdParser.AddUsageText( _(
+		"\nCommands (without a command the program starts with the graphical interface):\n"
+		"  update  <catalog> <volume name> <volume path>\n"
+		"          updates the content of a volume\n"
+		"  catalog <catalog> <volume path> [--name <volume name>]\n"
+		"          adds a new volume to the catalog\n" ) );
 	int res;
 	{
 		wxLogNull log;
 		res = cmdParser.Parse( false );
 	}
-    if( res > 0 ) {
-        wxString s;
-        s = _("An error happened while parsing the command line") + ": ";
-        s << res;
-        CUtils::MsgStderr( s );
-    }
-	if( res == -1 || res > 0 ) {
-		m_CatalogName = wxEmptyString;
-		m_SettingsFileName = wxEmptyString;
+	if( res == -1 || cmdParser.Found( wxT("help") ) ) {
+		CUtils::MsgStdout( cmdParser.GetUsageString() );
+		m_CliEarlyExitCode = 0;
+		return true;
 	}
-	else {
-		if( cmdParser.GetParamCount() > 0 ) {
+	if( res > 0 ) {
+		CUtils::MsgStderr( _("An error happened while parsing the command line") );
+		CUtils::MsgStdout( cmdParser.GetUsageString() );
+		m_CliEarlyExitCode = 1;
+		return true;
+	}
+	if( cmdParser.Found( wxT("version") ) ) {
+		CUtils::MsgStdout( CUtils::GetApplicationName() + wxT(" ") + CUtils::GetApplicationVersion() );
+		m_CliEarlyExitCode = 0;
+		return true;
+	}
+	{
+		// the first parameter is either a command or the catalog to open in the GUI
+		const size_t paramCount = cmdParser.GetParamCount();
+		size_t paramIndex = 0;
+		m_CliNoAudio = cmdParser.Found( wxT("no-audio") );
+		if( paramCount > 0 ) {
+			const wxString firstParam = cmdParser.GetParam( 0 );
+			if( firstParam == wxT("update") ) {
+				m_CliCommand = cliUpdateVolume;
+				paramIndex = 1;
+			}
+			else if( firstParam == wxT("catalog") ) {
+				m_CliCommand = cliCatalogVolume;
+				paramIndex = 1;
+			}
+		}
+
+		if( m_CliCommand == cliNoCommand ) {
+			// no command: an optional catalog name is opened in the GUI
+			// (a typo like "vvv updat catalog ..." cannot be a catalog open:
+			// extra parameters would be ignored, so report the unknown command)
+			if( paramCount > 1 ) {
+				CUtils::MsgStderr( _("Unknown command: ") + cmdParser.GetParam( 0 ) );
+				CUtils::MsgStdout( cmdParser.GetUsageString() );
+				m_CliEarlyExitCode = 1;
+				return true;
+			}
 			// keep the name as typed: a server catalog is a server-side path
 			// or alias, and resolving it on this machine would be wrong
-			m_CatalogName = cmdParser.GetParam(0);
+			if( paramCount > 0 )
+				m_CatalogName = cmdParser.GetParam( 0 );
 		}
-        else {
-			m_CatalogName = wxEmptyString;
-        }
+		else {
+			// command parameters: catalog [volume name] volume path
+			if( paramCount > paramIndex )
+				m_CatalogName = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			if( m_CliCommand == cliUpdateVolume ) {
+				if( paramCount > paramIndex )
+					m_CliVolumeName = cmdParser.GetParam( paramIndex );
+				paramIndex++;
+			}
+			else {
+				// optional for the catalog command
+				wxString volumeName;
+				if( cmdParser.Found( wxT("name"), &volumeName ) )
+					m_CliVolumeName = volumeName;
+			}
+			if( paramCount > paramIndex )
+				m_CliVolumePath = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+
+			if( paramCount > paramIndex ) {
+				CUtils::MsgStderr( _("Too many parameters on the command line") );
+				CUtils::MsgStdout( cmdParser.GetUsageString() );
+				m_CliEarlyExitCode = 1;
+				return true;
+			}
+			if( m_CatalogName.empty() || m_CliVolumePath.empty()
+				|| ( m_CliCommand == cliUpdateVolume && m_CliVolumeName.empty() ) ) {
+				CUtils::MsgStderr( _("Not enough parameters on the command line") );
+				CUtils::MsgStdout( cmdParser.GetUsageString() );
+				m_CliEarlyExitCode = 1;
+				return true;
+			}
+
+			// no GUI is shown in this mode: send log messages to stderr
+			// instead of a message box, so scripts can see what went wrong
+			delete wxLog::SetActiveTarget( new wxLogStderr() );
+			CUtils::SetCommandLineMode( true );
+		}
+
 		m_SettingsFileName = wxEmptyString;
 		m_DefaultDataFolder = wxEmptyString;
 		if( cmdParser.Found( wxT("s"), &m_SettingsFileName ) ) {
@@ -228,42 +347,7 @@ bool CVvvApp::OnInit()
 				m_DefaultDataFolder = fn.GetFullPath();
 			}
 		}
-		if( cmdParser.Found( wxT("u") ) ) {
-			m_CLIUpdate = true;
-		}
-		if( cmdParser.Found( wxT("v"), &m_VolumeName ) ) {
-			// nothing to do
-		}
-		if( cmdParser.Found( wxT("vp"), &m_VolumePath ) ) {
-			if( !wxIsAbsolutePath(m_VolumePath) ) {
-				// the path must be relative to the application's path
-				wxString appPath = wxStandardPaths::Get().GetExecutablePath();
-				wxFileName tmp(appPath );
-				appPath = tmp.GetPath();	// removes the program's name
-				wxFileName fn( m_VolumePath );
-				fn.MakeAbsolute( appPath );
-				m_VolumePath = fn.GetFullPath();
-			}
-		}
 	}
-
-    // command line update checks
-    if( m_CLIUpdate ) {
-        // No GUI is shown in this mode: send log messages to stderr instead of
-        // a message box, so scripts can see what went wrong.
-        delete wxLog::SetActiveTarget( new wxLogStderr() );
-        CUtils::SetCommandLineMode( true );
-
-        if( m_CatalogName.IsEmpty() ) {
-            CUtils::MsgStderr( _("The command line asks for a volume update but the catalog name is missing") );
-        }
-        if( m_VolumeName.IsEmpty() ) {
-            CUtils::MsgStderr( _("The command line asks for a volume update but the volume name is missing") );
-        }
-        if( m_VolumePath.IsEmpty() ) {
-            CUtils::MsgStderr( _("The command line asks for a volume update but the volume path is missing") );
-        }
-    }
 
 	// if a settings file name has been passed as an option, create the corresponding config object
 	if( !m_SettingsFileName.empty() ) {
@@ -356,13 +440,6 @@ bool CVvvApp::OnInit()
 		return false;
 	}
 
-	if( m_CLIUpdate && CBaseDB::GetDatabase() == NULL ) {
-		// Opening the catalog failed (OpenDatabase already reported why). Without
-		// a database the update cannot run, so do not enter the main loop: a
-		// command-line caller would wait forever for the process to finish.
-		return false;
-	}
-
 	return true;
 }
 
@@ -396,27 +473,31 @@ int CVvvApp::OnExit()
 // derived to add exception handling
 int CVvvApp::OnRun() {
 
-	if( m_CLIUpdate ) {
-		// update a volume without showing a GUI and return
+	if( m_CliEarlyExitCode >= 0 ) {
+		// help, version or a command-line error: nothing to run
+		return m_CliEarlyExitCode;
+	}
+
+	if( m_CliCommand != cliNoCommand ) {
+		// run the command without showing a GUI and return
 		try {
-			wxString catalogName = GetParameterCatalog( mainWindow != NULL && mainWindow->DBConnectionData.connectToServer );
-			return UpdateVolume( catalogName, m_VolumeName, m_VolumePath );
+			return RunCliCommand();
 		}
 		catch( CDataErrorException& e ) {
 			CUtils::MsgStderr( CUtils::std2wx( e.what() ) );
-			return -1;
+			return 2;
 		}
 		catch( IBPP::Exception& e ) {
 			CUtils::MsgStderr( CUtils::std2wx( e.ErrorMessage() ) );
-			return -1;
+			return 2;
 		}
 		catch( std::exception& e ) {
 			CUtils::MsgStderr( CUtils::std2wx( e.what() ) );
-			return -1;
+			return 3;
 		}
 		catch( ... ) {
 			CUtils::MsgStderr( _( "An unexpected error has occurred." ) );
-			return -1;
+			return 3;
 		}
 	}
 	
@@ -462,42 +543,94 @@ bool CVvvApp::OnExceptionInMainLoop() {
 }
 
 
-int CVvvApp::UpdateVolume( wxString catalogName, wxString volumeName, wxString volumePath ) {
-	if( catalogName.empty() ) {
-		CUtils::MsgStderr( _("The catalog name is missing") );
-		return -1;
+int CVvvApp::RunCliCommand() {
+	if( CBaseDB::GetDatabase() == NULL ) {
+		// opening the catalog failed, the reason has already been reported
+		return 2;
 	}
-	if( volumeName.empty() ) {
-		CUtils::MsgStderr( _("The volume name is missing") );
-		return -1;
+	switch( m_CliCommand ) {
+		case cliUpdateVolume:
+			return CliUpdateVolume();
+		case cliCatalogVolume:
+			return CliCatalogVolume();
+		default:
+			return 1;
 	}
-	if( volumePath.empty() ) {
-		CUtils::MsgStderr( _("The volume path is missing") );
-		return -1;
-	}
-	if( !wxDirExists(volumePath) ) {
+}
+
+int CVvvApp::CliUpdateVolume() {
+	if( !wxDirExists( m_CliVolumePath ) ) {
 		CUtils::MsgStderr( _("The volume path does not exists") );
-		return -1;
+		return 2;
 	}
 
 	// The catalog has already been opened (and, if needed, upgraded) by the
 	// CMainFrame constructor, which honours the catalog name given on the
 	// command line. Just look up the volume and update it.
-
-	// retrieve the volume ID
 	CVolumes vol;
-	vol.VolumeName = volumeName;
+	vol.VolumeName = m_CliVolumeName;
 	int64_t volumeID = vol.GetIDFromName();
 	if( volumeID < 0 ) {
 		CUtils::MsgStderr( _("Volume name not found") );
-		return -1;
+		return 2;
 	}
 
-	// update the volume
-	CCatalogVolumeFunctions cvf( NULL, true );
-	cvf.UpdateVolume( volumePath, volumeID );
+	CCatalogVolumeFunctions cvf( NULL, !m_CliNoAudio );
+	cvf.UpdateVolume( m_CliVolumePath, volumeID );
 
+	PrintScanCounts( wxString::Format( _("Volume \"%s\" updated"), m_CliVolumeName ),
+		cvf.GetAddedFiles(), cvf.GetUpdatedFiles(), cvf.GetDeletedFiles(), cvf.GetDeletedFolders(), cvf.GetUnchangedFiles() );
 	return 0;
+}
+
+int CVvvApp::CliCatalogVolume() {
+	if( !wxDirExists( m_CliVolumePath ) ) {
+		CUtils::MsgStderr( _("The volume path does not exists") );
+		return 2;
+	}
+
+	wxString volumeName = m_CliVolumeName;
+	if( volumeName.empty() )
+		volumeName = DefaultVolumeName( m_CliVolumePath );
+
+	CCatalogVolumeFunctions cvf( NULL, !m_CliNoAudio );
+	int64_t volumeID;
+	try {
+		volumeID = cvf.CatalogVolume( m_CliVolumePath, volumeName );
+	}
+	catch( CDataErrorException& e ) {
+		if( e.GetErrorCause() == CDataErrorException::ecUnique ) {
+			CUtils::MsgStderr( _("This volume name is already present in the database") );
+			return 2;
+		}
+		throw;
+	}
+
+	PrintScanCounts( wxString::Format( _("Volume \"%s\" cataloged (ID %s)"), volumeName, CUtils::long2string( volumeID ) ),
+		cvf.GetAddedFiles(), cvf.GetUpdatedFiles(), cvf.GetDeletedFiles(), cvf.GetDeletedFolders(), cvf.GetUnchangedFiles() );
+	return 0;
+}
+
+void CVvvApp::PrintScanCounts( const wxString& title, long added, long updated, long deleted, long deletedFolders, long unchanged ) {
+	const long counts[] = { added, updated, deleted, deletedFolders, unchanged };
+	const wxString labels[] = { _("added"), _("updated"), _("deleted"), _("folders deleted"), _("unchanged") };
+	const int countCount = WXSIZEOF( counts );
+
+	// all numbers are right aligned: pad them to the width of the widest one
+	int width = 1;
+	for( int i = 0; i < countCount; i++ ) {
+		const int digits = wxString::Format( wxT("%ld"), counts[i] ).length();
+		if( digits > width )
+			width = digits;
+	}
+
+	CUtils::MsgStdout( title + wxT(":") );
+	for( int i = 0; i < countCount; i++ ) {
+		wxString number = wxString::Format( wxT("%ld"), counts[i] );
+		if( (int)number.length() < width )
+			number.Prepend( wxString( wxT(' '), width - number.length() ) );
+		CUtils::MsgStdout( number + wxT(" ") + labels[i] );
+	}
 }
 
 void CVvvApp::HandleEvent(wxEvtHandler* handler, wxEventFunction func, wxEvent& event) const

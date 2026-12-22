@@ -56,6 +56,13 @@ public:
 	// check point
 	void RequestCancel() { m_CancelRequested = true; }
 
+	// counters of the last catalog/update operation
+	long GetAddedFiles() const { return nAddedFiles; }
+	long GetUpdatedFiles() const { return nUpdatedFiles; }
+	long GetDeletedFiles() const { return nDeletedFiles; }
+	long GetDeletedFolders() const { return nDeletedFolders; }
+	long GetUnchangedFiles() const { return nUnchangedFiles; }
+
 private:
 
 	// data about each file already cataloged in the db

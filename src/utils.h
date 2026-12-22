@@ -69,6 +69,9 @@ public:
 	// displays an error message to stderr if available, otherwise uses a message box
 	static void MsgStderr( wxString errMsg );
 
+	// writes a line to stdout: results of command line commands
+	static void MsgStdout( wxString msg );
+
 	// displays an information message
 	static void MsgInfo( wxString infoMsg );
 

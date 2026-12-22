@@ -129,6 +129,11 @@ void CUtils::MsgStderr( wxString errMsg ){
 	std::cerr.flush();
 }
 
+void CUtils::MsgStdout( wxString msg ){
+	std::cout << wx2std( msg ) << "\n";
+	std::cout.flush();
+}
+
 void CUtils::MsgInfo( wxString infoMsg ){
 	wxMessageDialog dialog( NULL, infoMsg, applicationName, wxOK|wxICON_INFORMATION );
 	dialog.ShowModal();
