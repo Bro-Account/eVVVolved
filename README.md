@@ -284,9 +284,8 @@ Editing works as before: the first change switches the flag for the session
 marked read-only again when you close it or exit the app. If the app is killed
 while editing, the next start repairs the flag. Catalogs created by 2.0 and by
 the converter are flagged from the start; older ones take one write on their
-first open in a 2.0 build. Converter output is still at schema 23, so its first
-open in the desktop app also applies the two pending schema upgrades (one
-small write) before re-flagging it.
+first open in a 2.0 build. The converter also upgrades its output to the
+current schema, so opening it does not write anything.
 
 While a catalog is open, the embedded engine holds it exclusively: starting a
 second VVV on the same catalog, or opening it while another program holds it,
