@@ -45,7 +45,9 @@ What it does
 3. The bundled Firebird 5 gbak restores the backup as an ODS 13 catalog.
 4. The row counts of all VVV tables are compared; the new catalog is only kept
    if they match.
-5. The new catalog is flagged read-only (the VVV 2.0 storage format).
+5. The catalog schema is upgraded to the current version (the same scripts the
+   app would run the first time it opens an older catalog).
+6. The new catalog is flagged read-only (the VVV 2.0 storage format).
 
 The temporary folder is removed afterwards. If anything fails, nothing is
 written next to the original catalog.
@@ -84,10 +86,11 @@ Contents
 
     convert-old-catalog.cmd    wrapper for Explorer drag & drop / cmd.exe
     convert-old-catalog.ps1    the converter (PowerShell 5.1)
+    vvv-struct-update.fdb      schema upgrade scripts (the same file the app uses)
     firebird-2.5\              Firebird 2.5.9 embedded tools:
                                  gbak.exe, isql.exe, fbclient.dll (= fbembed)
     firebird-5\                Firebird 5.0.4 embedded tools:
-                                 gbak.exe, isql.exe, fbclient.dll, engine13
+                                 gbak.exe, gfix.exe, isql.exe, fbclient.dll, engine13
 
 The engines are the official Firebird builds:
 

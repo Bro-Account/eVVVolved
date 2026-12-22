@@ -200,6 +200,129 @@ function Format-Count {
     return $Value.ToString()
 }
 
+function Get-SqlNumber {
+    # runs a query returning one number and returns it ($null if it fails)
+    param(
+        [string]$Isql,
+        [string]$EngineDirectory,
+        [string]$Database,
+        [string]$SqlDirectory,
+        [string]$Query
+    )
+
+    $sqlFile = Join-Path $SqlDirectory 'read-number.sql'
+    Set-Content -LiteralPath $sqlFile -Value $Query -Encoding ASCII
+    try {
+        $run = Invoke-Native $Isql @(
+            '-q',
+            '-user', 'SYSDBA',
+            '-password', 'masterkey',
+            $Database,
+            '-i', $sqlFile
+        ) $EngineDirectory
+    }
+    finally {
+        Remove-Item -LiteralPath $sqlFile -Force -ErrorAction SilentlyContinue
+    }
+
+    foreach ($line in $run.Lines) {
+        if ($line -match '^\s*(\d+)\s*$') {
+            return [int]$Matches[1]
+        }
+    }
+    return $null
+}
+
+function Update-SchemaVersion {
+    # The gbak restore recreates the schema of the old catalog. Apply the
+    # upgrade scripts (the ones the app would run on first open) with the
+    # bundled Firebird 5 isql, so the new catalog is current and the app does
+    # not have to write into it the first time it opens it.
+    param(
+        [string]$Target,
+        [string]$WorkDir
+    )
+
+    $isql = Join-Path $Fb5Dir 'isql.exe'
+    $updateDb = Join-Path $Root 'vvv-struct-update.fdb'
+    if (-not (Test-Path -LiteralPath $updateDb)) {
+        Write-Host 'vvv-struct-update.fdb is missing next to this script: the catalog keeps the schema of the old one.'
+        return
+    }
+
+    $version = Get-SqlNumber $isql $Fb5Dir $Target $WorkDir 'select DB_VERSION from SERVICE;'
+    if ($null -eq $version) {
+        Write-Host 'Could not read the catalog schema version: skipping the schema upgrade.'
+        return
+    }
+    $maxVersion = Get-SqlNumber $isql $Fb5Dir $updateDb $WorkDir 'select max(VERSION_NUMBER) from UPDATE_SCRIPTS;'
+    if ($null -eq $maxVersion -or $maxVersion -le $version) {
+        Write-Host "The catalog schema (version $version) is already current."
+        return
+    }
+
+    Write-Host "Updating the catalog schema (from version $version to $maxVersion)..."
+    $upgradeFile = Join-Path $WorkDir 'upgrade.sql'
+    Set-Content -LiteralPath $upgradeFile -Value '' -Encoding ASCII
+
+    for ($v = $version + 1; $v -le $maxVersion; $v++) {
+        $extractFile = Join-Path $WorkDir 'extract-upgrade.sql'
+        $scriptFile = Join-Path $WorkDir 'script.sql'
+        # isql appends to an existing output file: remove the previous script
+        Remove-Item -LiteralPath $scriptFile -Force -ErrorAction SilentlyContinue
+        Set-Content -LiteralPath $extractFile -Encoding ASCII `
+            -Value "set heading off;`nselect cast(SCRIPT_CODE as varchar(32765)) from UPDATE_SCRIPTS where VERSION_NUMBER = $v;"
+        $extract = Invoke-Native $isql @(
+            '-q',
+            '-user', 'SYSDBA',
+            '-password', 'masterkey',
+            $updateDb,
+            '-i', $extractFile,
+            '-o', $scriptFile
+        ) $Fb5Dir
+        if ($extract.ExitCode -ne 0) {
+            Show-ToolOutput $extract.Lines
+            Write-Host "Could not read the upgrade script for version ${v}: the catalog keeps its schema version."
+            return
+        }
+        if (-not (Test-Path -LiteralPath $scriptFile)) {
+            continue
+        }
+        # isql pads the column to its declared width
+        $body = (Get-Content -LiteralPath $scriptFile -Raw).Trim()
+        if ($body -eq '') {
+            continue
+        }
+        if ($body -match '(?im)^\s*((create\s+or\s+alter|create|alter|recreate)\s+procedure|execute\s+block)') {
+            # PSQL statements contain semicolons of their own: isql only sends
+            # them as one statement when the terminator is changed
+            Add-Content -LiteralPath $upgradeFile -Encoding ASCII -Value 'SET TERM ^;'
+            Add-Content -LiteralPath $upgradeFile -Encoding ASCII -Value $body
+            Add-Content -LiteralPath $upgradeFile -Encoding ASCII -Value '^'
+            Add-Content -LiteralPath $upgradeFile -Encoding ASCII -Value 'SET TERM ;^'
+        }
+        else {
+            Add-Content -LiteralPath $upgradeFile -Encoding ASCII -Value $body
+        }
+        Add-Content -LiteralPath $upgradeFile -Encoding ASCII -Value "UPDATE SERVICE SET DB_VERSION = $v;"
+    }
+
+    Add-Content -LiteralPath $upgradeFile -Encoding ASCII -Value 'COMMIT;'
+    $apply = Invoke-Native $isql @(
+        '-q',
+        '-user', 'SYSDBA',
+        '-password', 'masterkey',
+        $Target,
+        '-i', $upgradeFile
+    ) $Fb5Dir
+    if ($apply.ExitCode -ne 0) {
+        Show-ToolOutput $apply.Lines
+        Write-Host 'The schema upgrade failed: the catalog works, the app will upgrade it on first open.'
+        return
+    }
+    Write-Host "  schema version is now $(Get-SqlNumber $isql $Fb5Dir $Target $WorkDir 'select DB_VERSION from SERVICE;')"
+}
+
 function Invoke-Conversion {
     # converts one catalog; returns 'OK' or 'SKIPPED' (for catalogs that are
     # already in the new format) on success, 'ERROR' on failure
@@ -343,6 +466,8 @@ function Invoke-Conversion {
             Remove-Item -LiteralPath $Target -Force
         }
         Move-Item -LiteralPath $workResult -Destination $Target
+
+        Update-SchemaVersion -Target $Target -WorkDir $WorkDir
 
         # VVV 2.0 stores catalogs flagged read-only: the apps then open them
         # without writing a single byte (no re-sync churn). This is the last
