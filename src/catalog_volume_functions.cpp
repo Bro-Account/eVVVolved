@@ -80,7 +80,7 @@ CCatalogVolumeFunctions::~CCatalogVolumeFunctions(void)
 {
 }
 
-void CCatalogVolumeFunctions::CatalogVolume( wxString volumePath, wxString volumeName ) {
+int64_t CCatalogVolumeFunctions::CatalogVolume( wxString volumePath, wxString volumeName ) {
 
 	if( !wxDirExists( volumePath ) )
 		throw CDataErrorException( _("The volume path does not exists"), CDataErrorException::ecFileSystem );
@@ -133,6 +133,8 @@ void CCatalogVolumeFunctions::CatalogVolume( wxString volumePath, wxString volum
 
 	// commits the transaction
 	transaction.Commit();
+
+	return vol.VolumeID;
 }
 
 

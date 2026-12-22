@@ -163,6 +163,7 @@ void CDialogCatalogVolume::Init()
 	m_realVolumeName = wxEmptyString;
 	m_CatalogAudioMetadata = true;
 	m_Scanning = false;
+	m_CatalogedVolumeID = -1;
 }
 /*!
  * Control creation for Dialog
@@ -311,7 +312,7 @@ void CDialogCatalogVolume::OnButtonCatalogClick( wxCommandEvent& WXUNUSED(event)
 	// creates an object that will be used to catalog data
 	CCatalogVolumeFunctions cvf( m_CurrentFolder, m_CatalogAudioMetadata );
 	try {
-		cvf.CatalogVolume( path, vn );
+		m_CatalogedVolumeID = cvf.CatalogVolume( path, vn );
 	}
 	catch( CDataErrorException& e ) {
 		// re-enable the controls for every error: the dialog must stay closable

@@ -563,6 +563,9 @@ private:
 
 	// fills the physical tree control
 	void LoadTreeControl(void);
+	// selects a volume in the physical tree, if it is there;
+	// used after LoadTreeControl() rebuilt the tree and lost the selection
+	void SelectVolumeInTreeControl( wxTreeCtrl* tctl, int64_t volumeID );
 	// loads a volume and its folders in the tree control
 	void LoadVolumeInTreeControl( CVolumes vol, wxTreeCtrl* tctl, wxTreeItemId rootID);
 	// loads a folder in the tree control, adding its subfolder to be able to show the "+" near folders with subfolders

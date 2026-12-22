@@ -42,7 +42,8 @@ public:
 	~CCatalogVolumeFunctions(void);
 
 	// catalog a volume that is not already stored in the database
-	void CatalogVolume( wxString volumePath, wxString volumeName );
+	// returns the ID of the new volume
+	int64_t CatalogVolume( wxString volumePath, wxString volumeName );
 
 	// update a volume already in the database, adding new files and so on...
 	void UpdateVolume( wxString volumePath, int64_t volumeID );
