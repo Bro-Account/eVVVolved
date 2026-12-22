@@ -55,6 +55,7 @@
 
 #include "wx/log.h"
 #include "wx/cmdline.h"
+#include "wx/tokenzr.h"
 #include "wx/filename.h"
 #include "wx/filefn.h"
 #include "wx/sysopt.h"
@@ -62,10 +63,15 @@
 #include "wx/config.h"
 #include "wx/fileconf.h"
 
+#include <vector>
+#include <utility>
+
 #include "vvv.h"
 #include "catalog_volume_functions.h"
 #include "data_interface/base_db.h"
 #include "data_interface/data_error.h"
+#include "data_interface/paths.h"
+#include "data_interface/files.h"
 #include "chooselang.h"
 
 #ifdef __WXMSW__
@@ -111,6 +117,9 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 	{ wxCMD_LINE_OPTION, "d", "data-folder", "default folder for the file dialogs", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_SWITCH, NULL, "no-audio", "does not catalog audio metadata (catalog and update commands)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "name", "volume name for the catalog command (default: the volume label)", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_SWITCH, "r", "recursive", "lists the content of subfolders too (list command)", wxCMD_LINE_VAL_NONE, 0 },
+	{ wxCMD_LINE_SWITCH, NULL, "folders", "lists folders too, with a trailing separator (list command)", wxCMD_LINE_VAL_NONE, 0 },
+	{ wxCMD_LINE_SWITCH, NULL, "no-files", "lists only folders (list command)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_PARAM, NULL, NULL, "command and its parameters, or a catalog to open", wxCMD_LINE_VAL_STRING, wxCMD_LINE_PARAM_OPTIONAL | wxCMD_LINE_PARAM_MULTIPLE },
 	{ wxCMD_LINE_NONE }
 };
@@ -150,6 +159,135 @@ static wxString DefaultVolumeName( const wxString& path ) {
 	if( name.empty() )
 		name = clean;
 	return name;
+}
+
+// joins a folder and a name, without doubling the separator at a root
+static wxString JoinPath( const wxString& folder, const wxString& name ) {
+	if( folder.empty() )
+		return name;
+	if( folder.EndsWith( wxFileName::GetPathSeparator() ) )
+		return folder + name;
+	return folder + wxFileName::GetPathSeparator() + name;
+}
+
+// pads a string with spaces on the left, up to the given width
+static wxString PadLeft( const wxString& text, size_t width ) {
+	if( text.length() >= width )
+		return text;
+	return wxString( wxT(' '), width - text.length() ) + text;
+}
+
+// pads a string with spaces on the right, up to the given width
+static wxString PadRight( const wxString& text, size_t width ) {
+	if( text.length() >= width )
+		return text;
+	return text + wxString( wxT(' '), width - text.length() );
+}
+
+// reads the direct subfolders of a folder
+static void ReadSubfolders( int64_t volumeID, int64_t folderID, std::vector<std::pair<int64_t, wxString> >& subfolders ) {
+	CPaths paths;
+	paths.DBStartQueryListPaths( volumeID, CNullableLong( folderID ) );
+	while( !paths.IsEOF() ) {
+		subfolders.push_back( std::make_pair( (int64_t) paths.PathID, paths.PathName ) );
+		paths.DBNextRow();
+	}
+}
+
+// prints the content of a folder: its subfolders and its files (each
+// optionally), then the subfolders recursively when asked to
+static void ListFolderContent( int64_t volumeID, int64_t folderID, const wxString& folderPath, bool recursive, bool showFolders, bool showFiles ) {
+	std::vector<std::pair<int64_t, wxString> > subfolders;
+	if( recursive || showFolders )
+		ReadSubfolders( volumeID, folderID, subfolders );
+
+	if( showFolders ) {
+		for( size_t i = 0; i < subfolders.size(); i++ )
+			CUtils::MsgStdout( JoinPath( folderPath, subfolders[i].second ) + wxFileName::GetPathSeparator() );
+	}
+
+	if( showFiles ) {
+		CFiles files;
+		files.DBStartQueryListFiles( folderID );
+		while( !files.IsEOF() ) {
+			// the folder rows are listed too: the folders are handled above
+			if( !files.IsFolder() )
+				CUtils::MsgStdout( JoinPath( folderPath, files.FileName ) );
+			files.DBNextRow();
+		}
+	}
+
+	if( recursive ) {
+		for( size_t i = 0; i < subfolders.size(); i++ )
+			ListFolderContent( volumeID, subfolders[i].first, JoinPath( folderPath, subfolders[i].second ), recursive, showFolders, showFiles );
+	}
+}
+
+// resolves a folder path inside a volume; returns its path ID, or -1 when it
+// does not exist. fullPath receives the canonical full path.
+static int64_t FindFolderID( int64_t volumeID, const wxString& volumePath, const wxString& folderPath, wxString& fullPath ) {
+	// the root folder of the volume
+	int64_t rootID = -1;
+	{
+		CPaths root;
+		root.DBStartQueryListPaths( volumeID, CNullableLong() );
+		while( !root.IsEOF() ) {
+			if( rootID < 0 )
+				rootID = (int64_t) root.PathID;
+			root.DBNextRow();
+		}
+	}
+	if( rootID < 0 )
+		return -1;
+
+	// an absolute path is taken relative to the volume path
+	wxString rel = folderPath;
+	if( wxIsAbsolutePath( rel ) ) {
+		// DirName: the last component is a directory, not a file name
+		wxFileName relative = wxFileName::DirName( rel );
+		if( !relative.MakeRelativeTo( volumePath ) )
+			return -1;
+		rel = relative.GetPath();
+	}
+
+	// walk down one folder at a time; ".." goes back up
+	std::vector<int64_t> chain;
+	std::vector<wxString> names;
+	chain.push_back( rootID );
+	names.push_back( wxEmptyString );
+	wxStringTokenizer tokenizer( rel, wxString( wxT("/") ) + wxFileName::GetPathSeparator() );
+	while( tokenizer.HasMoreTokens() ) {
+		const wxString part = tokenizer.GetNextToken();
+		if( part.empty() || part == wxT(".") )
+			continue;
+		if( part == wxT("..") ) {
+			if( chain.size() > 1 ) {
+				chain.pop_back();
+				names.pop_back();
+			}
+			continue;
+		}
+
+		int64_t childID = -1;
+		wxString childName;
+		std::vector<std::pair<int64_t, wxString> > subfolders;
+		ReadSubfolders( volumeID, chain.back(), subfolders );
+		for( size_t i = 0; i < subfolders.size() && childID < 0; i++ ) {
+			if( subfolders[i].second.IsSameAs( part, wxFileName::IsCaseSensitive() ) ) {
+				childID = subfolders[i].first;
+				childName = subfolders[i].second;
+			}
+		}
+		if( childID < 0 )
+			return -1;
+		chain.push_back( childID );
+		names.push_back( childName );
+	}
+
+	fullPath = volumePath;
+	for( size_t i = 1; i < names.size(); i++ )
+		fullPath = JoinPath( fullPath, names[i] );
+	return chain.back();
 }
 
 
@@ -215,6 +353,9 @@ bool CVvvApp::OnInit()
 	m_CliVolumeName = wxEmptyString;
 	m_CliVolumePath = wxEmptyString;
 	m_CliNoAudio = false;
+	m_CliRecursive = false;
+	m_CliFolders = false;
+	m_CliNoFiles = false;
 	m_CliEarlyExitCode = -1;	// no early exit: start the GUI
 
 #ifdef __WXMSW__
@@ -229,7 +370,9 @@ bool CVvvApp::OnInit()
 		"  update  <catalog> <volume name> <volume path>\n"
 		"          updates the content of a volume\n"
 		"  catalog <catalog> <volume path> [--name <volume name>]\n"
-		"          adds a new volume to the catalog\n" ) );
+		"          adds a new volume to the catalog\n"
+		"  list    <catalog> [volume name] [path]\n"
+		"          lists the volumes, or the content of a volume folder\n" ) );
 	int res;
 	{
 		wxLogNull log;
@@ -256,6 +399,9 @@ bool CVvvApp::OnInit()
 		const size_t paramCount = cmdParser.GetParamCount();
 		size_t paramIndex = 0;
 		m_CliNoAudio = cmdParser.Found( wxT("no-audio") );
+		m_CliRecursive = cmdParser.Found( wxT("recursive") );
+		m_CliFolders = cmdParser.Found( wxT("folders") );
+		m_CliNoFiles = cmdParser.Found( wxT("no-files") );
 		if( paramCount > 0 ) {
 			const wxString firstParam = cmdParser.GetParam( 0 );
 			if( firstParam == wxT("update") ) {
@@ -264,6 +410,10 @@ bool CVvvApp::OnInit()
 			}
 			else if( firstParam == wxT("catalog") ) {
 				m_CliCommand = cliCatalogVolume;
+				paramIndex = 1;
+			}
+			else if( firstParam == wxT("list") ) {
+				m_CliCommand = cliList;
 				paramIndex = 1;
 			}
 		}
@@ -284,24 +434,44 @@ bool CVvvApp::OnInit()
 				m_CatalogName = cmdParser.GetParam( 0 );
 		}
 		else {
-			// command parameters: catalog [volume name] volume path
+			// the first parameter of every command is the catalog
 			if( paramCount > paramIndex )
 				m_CatalogName = cmdParser.GetParam( paramIndex );
 			paramIndex++;
-			if( m_CliCommand == cliUpdateVolume ) {
-				if( paramCount > paramIndex )
-					m_CliVolumeName = cmdParser.GetParam( paramIndex );
-				paramIndex++;
+
+			switch( m_CliCommand ) {
+				case cliUpdateVolume:
+					// <volume name> <volume path>
+					if( paramCount > paramIndex )
+						m_CliVolumeName = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					if( paramCount > paramIndex )
+						m_CliVolumePath = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					break;
+				case cliCatalogVolume:
+					// <volume path>; the name is optional and comes from --name
+					if( paramCount > paramIndex )
+						m_CliVolumePath = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					{
+						wxString volumeName;
+						if( cmdParser.Found( wxT("name"), &volumeName ) )
+							m_CliVolumeName = volumeName;
+					}
+					break;
+				case cliList:
+					// optional volume name and folder path inside it
+					if( paramCount > paramIndex )
+						m_CliVolumeName = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					if( paramCount > paramIndex )
+						m_CliVolumePath = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					break;
+				default:
+					break;
 			}
-			else {
-				// optional for the catalog command
-				wxString volumeName;
-				if( cmdParser.Found( wxT("name"), &volumeName ) )
-					m_CliVolumeName = volumeName;
-			}
-			if( paramCount > paramIndex )
-				m_CliVolumePath = cmdParser.GetParam( paramIndex );
-			paramIndex++;
 
 			if( paramCount > paramIndex ) {
 				CUtils::MsgStderr( _("Too many parameters on the command line") );
@@ -309,8 +479,34 @@ bool CVvvApp::OnInit()
 				m_CliEarlyExitCode = 1;
 				return true;
 			}
-			if( m_CatalogName.empty() || m_CliVolumePath.empty()
-				|| ( m_CliCommand == cliUpdateVolume && m_CliVolumeName.empty() ) ) {
+
+			// command options that make no sense for this command
+			if( m_CliCommand == cliList && cmdParser.Found( wxT("no-audio") ) ) {
+				CUtils::MsgStderr( _("The --no-audio option is not valid with the list command") );
+				CUtils::MsgStdout( cmdParser.GetUsageString() );
+				m_CliEarlyExitCode = 1;
+				return true;
+			}
+			if( m_CliCommand != cliCatalogVolume && cmdParser.Found( wxT("name") ) ) {
+				CUtils::MsgStderr( _("The --name option is only valid with the catalog command") );
+				CUtils::MsgStdout( cmdParser.GetUsageString() );
+				m_CliEarlyExitCode = 1;
+				return true;
+			}
+			if( ( m_CliCommand != cliList || m_CliVolumeName.empty() )
+				&& ( cmdParser.Found( wxT("recursive") ) || cmdParser.Found( wxT("folders") ) || cmdParser.Found( wxT("no-files") ) ) ) {
+				CUtils::MsgStderr( _("The --recursive, --folders and --no-files options are only valid when listing a volume") );
+				CUtils::MsgStdout( cmdParser.GetUsageString() );
+				m_CliEarlyExitCode = 1;
+				return true;
+			}
+
+			bool missing = m_CatalogName.empty();
+			if( m_CliCommand == cliUpdateVolume )
+				missing = missing || m_CliVolumeName.empty() || m_CliVolumePath.empty();
+			else if( m_CliCommand == cliCatalogVolume )
+				missing = missing || m_CliVolumePath.empty();
+			if( missing ) {
 				CUtils::MsgStderr( _("Not enough parameters on the command line") );
 				CUtils::MsgStdout( cmdParser.GetUsageString() );
 				m_CliEarlyExitCode = 1;
@@ -553,6 +749,8 @@ int CVvvApp::RunCliCommand() {
 			return CliUpdateVolume();
 		case cliCatalogVolume:
 			return CliCatalogVolume();
+		case cliList:
+			return CliList();
 		default:
 			return 1;
 	}
@@ -611,6 +809,83 @@ int CVvvApp::CliCatalogVolume() {
 	return 0;
 }
 
+int CVvvApp::CliList() {
+	if( !m_CliVolumeName.empty() ) {
+		// list the content of a folder of one volume, one full path per line
+		CVolumes vol;
+		vol.VolumeName = m_CliVolumeName;
+		const int64_t volumeID = vol.GetIDFromName();
+		if( volumeID < 0 ) {
+			CUtils::MsgStderr( _("Volume name not found") );
+			return 2;
+		}
+		CVolumes volume( volumeID );
+
+		// the path names stored below the volume are relative to its
+		// physical path; an empty folder path means the volume root
+		wxString folderPath = volume.PhysicalPath;
+		const int64_t folderID = FindFolderID( volumeID, volume.PhysicalPath, m_CliVolumePath, folderPath );
+		if( folderID < 0 ) {
+			CUtils::MsgStderr( _("The path was not found in the volume") );
+			return 2;
+		}
+		// --no-files implies --folders: without files only folders are left
+		ListFolderContent( volumeID, folderID, folderPath, m_CliRecursive, m_CliFolders || m_CliNoFiles, !m_CliNoFiles );
+		return 0;
+	}
+
+	// list the volumes as an aligned table
+	struct VolumeRow {
+		int64_t id;
+		wxString name;
+		wxString path;
+		wxString lastUpdate;
+	};
+	std::vector<VolumeRow> rows;
+	const wxString idHeader = wxT("ID");
+	const wxString nameHeader = _("Name");
+	const wxString pathHeader = _("Path");
+	const wxString dateHeader = _("Last change");
+	size_t idWidth = idHeader.length();
+	size_t nameWidth = nameHeader.length();
+	size_t pathWidth = pathHeader.length();
+	CVolumes vol;
+	vol.DBStartQueryListVolumes();
+	while( !vol.IsEOF() ) {
+		VolumeRow row;
+		row.id = (int64_t) vol.VolumeID;
+		row.name = vol.VolumeName;
+		row.path = vol.PhysicalPath;
+		// the update date is set by a scan: a volume that was only cataloged
+		// shows its catalog date instead
+		wxDateTime lastChange = vol.LastUpdateDate;
+		if( !lastChange.IsValid() )
+			lastChange = vol.CatalogDate;
+		if( lastChange.IsValid() )
+			row.lastUpdate = lastChange.FormatISOCombined( ' ' );
+		const size_t idLength = CUtils::long2string( row.id ).length();
+		if( idLength > idWidth )
+			idWidth = idLength;
+		if( row.name.length() > nameWidth )
+			nameWidth = row.name.length();
+		if( row.path.length() > pathWidth )
+			pathWidth = row.path.length();
+		rows.push_back( row );
+		vol.DBNextRow();
+	}
+
+	CUtils::MsgStdout( PadLeft( idHeader, idWidth ) + wxT("  ") + PadRight( nameHeader, nameWidth )
+		+ wxT("  ") + PadRight( pathHeader, pathWidth ) + wxT("  ") + dateHeader );
+	for( size_t i = 0; i < rows.size(); i++ ) {
+		const VolumeRow& row = rows[i];
+		CUtils::MsgStdout( PadLeft( CUtils::long2string( row.id ), idWidth ) + wxT("  ")
+			+ PadRight( row.name, nameWidth ) + wxT("  ")
+			+ PadRight( row.path, pathWidth ) + wxT("  ")
+			+ ( row.lastUpdate.empty() ? wxString( wxT("-") ) : row.lastUpdate ) );
+	}
+	return 0;
+}
+
 void CVvvApp::PrintScanCounts( const wxString& title, long added, long updated, long deleted, long deletedFolders, long unchanged ) {
 	const long counts[] = { added, updated, deleted, deletedFolders, unchanged };
 	const wxString labels[] = { _("added"), _("updated"), _("deleted"), _("folders deleted"), _("unchanged") };
@@ -625,12 +900,8 @@ void CVvvApp::PrintScanCounts( const wxString& title, long added, long updated, 
 	}
 
 	CUtils::MsgStdout( title + wxT(":") );
-	for( int i = 0; i < countCount; i++ ) {
-		wxString number = wxString::Format( wxT("%ld"), counts[i] );
-		if( (int)number.length() < width )
-			number.Prepend( wxString( wxT(' '), width - number.length() ) );
-		CUtils::MsgStdout( number + wxT(" ") + labels[i] );
-	}
+	for( int i = 0; i < countCount; i++ )
+		CUtils::MsgStdout( PadLeft( wxString::Format( wxT("%ld"), counts[i] ), width ) + wxT(" ") + labels[i] );
 }
 
 void CVvvApp::HandleEvent(wxEvtHandler* handler, wxEventFunction func, wxEvent& event) const
