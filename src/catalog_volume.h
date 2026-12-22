@@ -56,6 +56,8 @@
 #include "data_interface/files.h"
 #include "window_position.h"
 
+class CCatalogVolumeFunctions;
+
 /*!
  * Forward declarations
  */
@@ -125,6 +127,10 @@ public:
     /// wxEVT_COMMAND_BUTTON_CLICKED event handler for ID_BUTTON_CATALOG
     void OnButtonCatalogClick( wxCommandEvent& event );
 
+    /// wxEVT_COMMAND_BUTTON_CLICKED event handler for wxID_CANCEL:
+    /// closes the dialog, or asks the running scan to stop
+    void OnCloseClick( wxCommandEvent& event );
+
     /// ID of the last cataloged volume (-1 if none): the main frame uses it
     /// to select the new volume again after rebuilding the tree
     int64_t GetCatalogedVolumeID() const { return m_CatalogedVolumeID; }
@@ -188,6 +194,10 @@ private:
 
 	// ID of the last cataloged volume, -1 until one is cataloged
 	int64_t m_CatalogedVolumeID;
+
+	// the scan running while the controls are disabled, NULL otherwise:
+	// the close button asks it to stop
+	CCatalogVolumeFunctions* m_ScanFunctions;
 
 };
 

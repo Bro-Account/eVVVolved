@@ -34,7 +34,11 @@ this class contains the code used to catalog a volume
 #include "data_interface/base_db.h"
 #include "data_interface/db_null.h"
 #include "data_interface/files.h"
-	
+
+// thrown when the user stops a running catalog/update scan: the caller's
+// transaction is rolled back, so the catalog is left as before the scan
+class CCatalogCancelled {};
+
 class CCatalogVolumeFunctions
 {
 public:
@@ -47,6 +51,10 @@ public:
 
 	// update a volume already in the database, adding new files and so on...
 	void UpdateVolume( wxString volumePath, long volumeID );
+
+	// asks the running scan to stop: it throws CCatalogCancelled at its next
+	// check point
+	void RequestCancel() { m_CancelRequested = true; }
 
 private:
 
@@ -117,6 +125,12 @@ private:
 	long nUnchangedFiles;	// number of files that have not been changed
 
 	bool m_CatalogAudioMetadata;
+
+	// set by RequestCancel(), checked by the scan loops
+	bool m_CancelRequested;
+
+	// throws CCatalogCancelled when a cancel has been requested
+	void CheckCancel();
 
 };
 
