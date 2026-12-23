@@ -130,7 +130,10 @@ if(APPLE)
   set( SRCS ${SRCS} ${OSX_ICON_FILES} )
 ENDIF(APPLE)
 
-add_executable( vvv WIN32 MACOSX_BUNDLE ${SRCS} )
+# Console subsystem on Windows: cmd.exe then waits for commands, feeds stdin
+# to the interactive shell and sees %ERRORLEVEL%. GUI mode frees the console
+# before creating the main window (see CVvvApp::OnInit).
+add_executable( vvv MACOSX_BUNDLE ${SRCS} )
 if( WIN32 AND MSVC )
   # vvv.rc embeds the wxWidgets manifest (common controls v6 + DPI awareness),
   # so the linker must not generate a second one.

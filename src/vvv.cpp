@@ -145,19 +145,16 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 };
 
 #ifdef __WXMSW__
-// The program is a GUI subsystem executable: when it is started from a
-// console it has no console of its own, so attach to the parent one to make
-// the output of the command-line commands visible. If the output is already
-// redirected, keep the redirection.
-static void AttachToParentConsole() {
-	const HANDLE out = GetStdHandle( STD_OUTPUT_HANDLE );
-	if( out != NULL && out != INVALID_HANDLE_VALUE )
-		return;
-	if( !AttachConsole( ATTACH_PARENT_PROCESS ) )
-		return;
-	FILE* f = NULL;
-	freopen_s( &f, "CONOUT$", "w", stdout );
-	freopen_s( &f, "CONOUT$", "w", stderr );
+// The exe is a console subsystem program so cmd waits for it, feeds stdin to
+// the shell and sees its exit code. GUI mode frees the console before creating
+// the main window, so no black console window stays on screen. wxWidgets
+// exports wxEntry rather than wWinMain, so call it from main.
+static void FreeConsoleIfAttached() {
+	FreeConsole();
+}
+
+int main( int argc, char** argv ) {
+	return wxEntry( argc, argv );
 }
 #endif
 
@@ -601,12 +598,6 @@ bool CVvvApp::OnInit()
 	m_CliNoFiles = false;
 	m_CliEarlyExitCode = -1;	// no early exit: start the GUI
 
-#ifdef __WXMSW__
-	// this is a GUI subsystem executable: when started from a console, borrow
-	// its console so the output of the command line commands is visible
-	AttachToParentConsole();
-#endif
-
 	// command line errors go to stderr: the default GUI message output would
 	// open a message box that a script can neither see nor close
 	wxMessageOutput::Set( new wxMessageOutputStderr() );
@@ -810,6 +801,11 @@ bool CVvvApp::OnInit()
 		}
 		return true;
 	}
+
+#ifdef __WXMSW__
+	// no command: start the GUI and get rid of the console window
+	FreeConsoleIfAttached();
+#endif
 
 	try {
         mainWindow = new CMainFrame( NULL, CMainFrame::ID_MAIN_FRAME );
