@@ -99,7 +99,7 @@
  */
 
 ////@begin implement app
-#ifdef VVV_CONSOLE_ENTRY
+#if defined(__WXMSW__) && defined(VVV_CONSOLE_ENTRY)
 // vvvc.cpp supplies main() and calls wxEntry()
 DECLARE_APP( CVvvApp )
 IMPLEMENT_APP_NO_MAIN( CVvvApp )
@@ -632,6 +632,15 @@ bool CVvvApp::OnInit()
 		res = cmdParser.Parse( false );
 	}
 	if( res == -1 || cmdParser.Found( wxT("help") ) ) {
+		// a known command with -h gets its own detailed help
+		for( size_t i = 0; i < cmdParser.GetParamCount(); i++ ) {
+			const wxString cmdHelp = CommandHelp( CommandFromName( cmdParser.GetParam( i ) ) );
+			if( !cmdHelp.empty() ) {
+				CUtils::MsgStdout( cmdHelp );
+				m_CliEarlyExitCode = 0;
+				return true;
+			}
+		}
 		CUtils::MsgStdout( cmdParser.GetUsageString() );
 		m_CliEarlyExitCode = 0;
 		return true;
@@ -646,6 +655,17 @@ bool CVvvApp::OnInit()
 		CUtils::MsgStdout( CUtils::GetApplicationName() + wxT(" ") + CUtils::GetApplicationVersion() );
 		m_CliEarlyExitCode = 0;
 		return true;
+	}
+	// "vvv <command> -h" prints the detailed help for that command without
+	// needing a catalog (wxCmdLineParser handles "-h" alone above)
+	if( cmdParser.GetParamCount() > 0 ) {
+		const CliCommand cmd = CommandFromName( cmdParser.GetParam( 0 ) );
+		const wxString cmdHelp = CommandHelp( cmd );
+		if( !cmdHelp.empty() && ( cmdParser.Found( wxT("help") ) || cmdParser.Found( wxT("h") ) ) ) {
+			CUtils::MsgStdout( cmdHelp );
+			m_CliEarlyExitCode = 0;
+			return true;
+		}
 	}
 	{
 		// the first parameter is either a command or the catalog to open in the GUI
@@ -943,6 +963,72 @@ CVvvApp::CliCommand CVvvApp::CommandFromName( const wxString& name ) {
 	if( name == wxT("convert") ) return cliConvert;
 	if( name == wxT("shell") ) return cliShell;
 	return cliNoCommand;
+}
+
+wxString CVvvApp::CommandHelp( CliCommand cmd ) {
+	switch( cmd ) {
+		case cliUpdateVolume:
+			return _( "Usage: vvvc update <catalog> <volume name> <volume path> [--no-audio]\n\n"
+				"Updates the content of an existing volume. The volume is identified by its\n"
+				"name in the catalog; the path is the location on disk. By default audio\n"
+				"metadata is cataloged; --no-audio skips it." );
+		case cliCatalogVolume:
+			return _( "Usage: vvvc catalog <catalog> <volume path> [--name <volume name>] [--no-audio]\n\n"
+				"Adds a new volume to the catalog. The name defaults to the volume label\n"
+				"(Windows) or the last part of the path. --no-audio skips audio metadata." );
+		case cliRemoveVolume:
+			return _( "Usage: vvvc remove <catalog> <volume name>\n\n"
+				"Removes a volume and its recorded paths/files from the catalog. Files on\n"
+				"disk are never touched. Fails if any of its files are used in the virtual\n"
+				"view." );
+		case cliRenameVolume:
+			return _( "Usage: vvvc rename <catalog> <old volume name> <new volume name>\n\n"
+				"Changes the name of an existing volume." );
+		case cliInfo:
+			return _( "Usage: vvvc info <catalog> [volume name] [--format text|json|csv]\n\n"
+				"Shows catalog information (file, database version, volume count) or, with\n"
+				"a volume name, its ID, path, description, dates and free/total space\n"
+				"snapshot. The json and csv formats use English field names." );
+		case cliList:
+			return _( "Usage: vvvc list <catalog> [volume name] [path] [-r] [--folders] [--no-files] [--format text|json|csv]\n\n"
+				"Without a volume name, lists the volumes. With one, lists the content of a\n"
+				"folder as full paths. The path is relative to the volume root or absolute\n"
+				"under the volume's stored path. -r includes subfolders; --folders adds\n"
+				"folder entries (trailing separator); --no-files lists only folders\n"
+				"(implies --folders)." );
+		case cliSearch:
+			return _( "Usage: vvvc search <catalog> <text> [--volume <name>] [--path <folder>] [--mode equal|starts-with|contains] [--format text|json|csv]\n\n"
+				"Searches file names with the GUI search syntax: words are OR'd, +word is\n"
+				"required, -word excludes and \"quoted sentence\" matches a phrase. --mode\n"
+				"defaults to contains; --volume and --path restrict the scope. A search\n"
+				"text starting with '-' must follow '--'." );
+		case cliExport:
+			return _( "Usage: vvvc export <catalog> [volume name] [path] [--output <file>] [--separator <sep>] [--no-headers]\n\n"
+				"Exports the whole catalog, one volume or one folder subtree to CSV with\n"
+				"the GUI's columns (volume, path, name, size, ext, date, description).\n"
+				"The separator defaults to ',' ('tab' for a TAB); --output writes a file\n"
+				"with a UTF-8 BOM for Excel instead of stdout." );
+		case cliBackup:
+			return _( "Usage: vvvc backup <catalog> <backup file>\n\n"
+				"Writes a backup of the catalog. Refuses to overwrite an existing file." );
+		case cliRestore:
+			return _( "Usage: vvvc restore <backup file> <catalog>\n\n"
+				"Creates a new catalog from a backup file. The target file must not exist." );
+		case cliCompact:
+			return _( "Usage: vvvc compact <catalog>\n\n"
+				"Rebuilds the catalog to reclaim unused space after verifying the row\n"
+				"counts. The old file is kept as <name>.pre-compact.bak." );
+		case cliConvert:
+			return _( "Usage: vvvc convert <catalog>\n\n"
+				"Converts a VVV 1.5 catalog to the current format in place, after verifying\n"
+				"the row counts. The old file is kept as <name>-vvv15.vvv." );
+		case cliShell:
+			return _( "Usage: vvvc shell <catalog>\n\n"
+				"Runs the commands interactively against one open catalog (on Windows use\n"
+				"vvvc.exe). Browse built-ins: cd, ls, pwd; exit or quit leaves the shell." );
+		default:
+			return wxEmptyString;
+	}
 }
 
 wxString CVvvApp::CommandName( CliCommand cmd ) {
@@ -1400,6 +1486,13 @@ bool CVvvApp::RunShellLine( const wxString& catalogName, const wxString& cmdLine
 		res = cmdParser.Parse( false );
 	}
 	if( res == -1 || cmdParser.Found( wxT("help") ) ) {
+		if( cmdParser.GetParamCount() > 0 ) {
+			const wxString cmdHelp = CommandHelp( CommandFromName( cmdParser.GetParam( 0 ) ) );
+			if( !cmdHelp.empty() ) {
+				CUtils::MsgStdout( cmdHelp );
+				return true;
+			}
+		}
 		CUtils::MsgStdout( ShellUsageText() );
 		return true;
 	}

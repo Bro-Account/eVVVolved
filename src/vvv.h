@@ -151,6 +151,8 @@ private:
 
 	// maps a command word to the command, cliNoCommand if it is not a command
 	static CliCommand CommandFromName( const wxString& name );
+	// detailed help for one command, or an empty string if none
+	static wxString CommandHelp( CliCommand cmd );
 	// the command word, for the log file
 	static wxString CommandName( CliCommand cmd );
 	// runs the command given on the command line, returns the exit code

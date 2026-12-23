@@ -98,7 +98,6 @@ set( SRCS
   opencatalog.cpp
   opencatalog.h
   resource.h
-  vvvc.cpp
   restore.cpp
   restore.h
   settings.cpp
@@ -118,6 +117,9 @@ set( SRCS
 # containing the manifest, icon and other resources
 if(WIN32)
   set( SRCS ${SRCS} windows_specific.cpp windows_specific.h vvv.rc vvv.rc2 )
+  # vvvc.cpp supplies main() for the console companion; vvv.cpp provides
+  # wx's WinMain for vvv.exe only.
+  set( SRCS ${SRCS} vvvc.cpp )
 endif(WIN32)
 
 #--------------------------------------------------------------------------------
@@ -136,7 +138,7 @@ ENDIF(APPLE)
 # shell: cmd.exe waits for it, feeds it stdin and sees %ERRORLEVEL%.
 add_executable( vvv WIN32 MACOSX_BUNDLE ${SRCS} )
 if( WIN32 )
-  add_executable( vvvc ${SRCS} vvvc.cpp )
+  add_executable( vvvc ${SRCS} )
   set_target_properties( vvvc PROPERTIES COMPILE_DEFINITIONS "VVV_CONSOLE_ENTRY" )
 endif()
 if( WIN32 AND MSVC )
