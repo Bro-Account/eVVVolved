@@ -473,6 +473,7 @@ bool CVvvApp::OnInit()
 	m_DefaultDataFolder = wxEmptyString;
 	m_CliCommand = cliNoCommand;
 	m_CliVolumeName = wxEmptyString;
+	m_CliNewName = wxEmptyString;
 	m_CliVolumePath = wxEmptyString;
 	m_CliSearchText = wxEmptyString;
 	m_CliSearchMode = wxEmptyString;
@@ -504,6 +505,12 @@ bool CVvvApp::OnInit()
 		"          updates the content of a volume\n"
 		"  catalog <catalog> <volume path> [--name <volume name>]\n"
 		"          adds a new volume to the catalog\n"
+		"  remove  <catalog> <volume name>\n"
+		"          removes a volume from the catalog (the files on disk are kept)\n"
+		"  rename  <catalog> <old volume name> <new volume name>\n"
+		"          renames a volume\n"
+		"  info    <catalog> [volume name]\n"
+		"          shows information about the catalog or a volume\n"
 		"  list    <catalog> [volume name] [path]\n"
 		"          lists the volumes, or the content of a volume folder\n"
 		"  search  <catalog> <text> [--volume <volume name>] [--path <folder>] [--mode <mode>]\n"
@@ -555,6 +562,18 @@ bool CVvvApp::OnInit()
 			}
 			else if( firstParam == wxT("catalog") ) {
 				m_CliCommand = cliCatalogVolume;
+				paramIndex = 1;
+			}
+			else if( firstParam == wxT("remove") ) {
+				m_CliCommand = cliRemoveVolume;
+				paramIndex = 1;
+			}
+			else if( firstParam == wxT("rename") ) {
+				m_CliCommand = cliRenameVolume;
+				paramIndex = 1;
+			}
+			else if( firstParam == wxT("info") ) {
+				m_CliCommand = cliInfo;
 				paramIndex = 1;
 			}
 			else if( firstParam == wxT("list") ) {
@@ -632,6 +651,22 @@ bool CVvvApp::OnInit()
 						if( cmdParser.Found( wxT("name"), &volumeName ) )
 							m_CliVolumeName = volumeName;
 					}
+					break;
+				case cliRemoveVolume:
+				case cliInfo:
+					// <volume name> (optional for info)
+					if( paramCount > paramIndex )
+						m_CliVolumeName = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					break;
+				case cliRenameVolume:
+					// <old volume name> <new volume name>
+					if( paramCount > paramIndex )
+						m_CliVolumeName = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					if( paramCount > paramIndex )
+						m_CliNewName = cmdParser.GetParam( paramIndex );
+					paramIndex++;
 					break;
 				case cliList:
 				case cliExport:
@@ -755,6 +790,10 @@ bool CVvvApp::OnInit()
 				missing = missing || m_CliVolumeName.empty() || m_CliVolumePath.empty();
 			else if( m_CliCommand == cliCatalogVolume )
 				missing = missing || m_CliVolumePath.empty();
+			else if( m_CliCommand == cliRemoveVolume )
+				missing = missing || m_CliVolumeName.empty();
+			else if( m_CliCommand == cliRenameVolume )
+				missing = missing || m_CliVolumeName.empty() || m_CliNewName.empty();
 			else if( m_CliCommand == cliSearch )
 				missing = missing || m_CliSearchText.empty();
 			else if( m_CliCommand == cliBackup )
@@ -1021,6 +1060,12 @@ int CVvvApp::RunCliCommand() {
 			return CliUpdateVolume();
 		case cliCatalogVolume:
 			return CliCatalogVolume();
+		case cliRemoveVolume:
+			return CliRemoveVolume();
+		case cliRenameVolume:
+			return CliRenameVolume();
+		case cliInfo:
+			return CliInfo();
 		case cliList:
 			return CliList();
 		case cliSearch:
@@ -1158,6 +1203,115 @@ int CVvvApp::CliCatalogVolume() {
 
 	PrintScanCounts( wxString::Format( _("Volume \"%s\" cataloged (ID %s)"), volumeName, CUtils::long2string( volumeID ) ),
 		cvf.GetAddedFiles(), cvf.GetUpdatedFiles(), cvf.GetDeletedFiles(), cvf.GetDeletedFolders(), cvf.GetUnchangedFiles() );
+	return 0;
+}
+
+int CVvvApp::CliRemoveVolume() {
+	CVolumes vol;
+	vol.VolumeName = m_CliVolumeName;
+	const int64_t volumeID = vol.GetIDFromName();
+	if( volumeID < 0 ) {
+		CUtils::MsgStderr( _("Volume name not found") );
+		return 2;
+	}
+
+	// deletes the volume record and its paths/files from the catalog; the
+	// files on disk are not touched
+	CVolumes toDelete;
+	toDelete.VolumeID = volumeID;
+	try {
+		toDelete.DbDelete();
+	}
+	catch( CDataErrorException& e ) {
+		if( e.GetErrorCause() == CDataErrorException::ecReferentialIntegrity ) {
+			CUtils::MsgStderr( _("Unable to delete this volume: at least one of its files is used in the virtual view") );
+			return 2;
+		}
+		throw;
+	}
+	CBaseDB::GetDatabase()->UpdateStatistics( CBaseDB::usAll );
+
+	CUtils::MsgStdout( wxString::Format( _("Volume \"%s\" removed"), m_CliVolumeName ) );
+	return 0;
+}
+
+int CVvvApp::CliRenameVolume() {
+	CVolumes vol;
+	vol.VolumeName = m_CliVolumeName;
+	const int64_t volumeID = vol.GetIDFromName();
+	if( volumeID < 0 ) {
+		CUtils::MsgStderr( _("Volume name not found") );
+		return 2;
+	}
+
+	CVolumes rename( volumeID );	// loads the current data
+	const wxString oldName = rename.VolumeName;
+	rename.VolumeName = m_CliNewName;
+	try {
+		rename.DbUpdate();
+	}
+	catch( CDataErrorException& e ) {
+		if( e.GetErrorCause() == CDataErrorException::ecUnique ) {
+			CUtils::MsgStderr( _("The new volume name is already present in the database") );
+			return 2;
+		}
+		throw;
+	}
+
+	CUtils::MsgStdout( wxString::Format( _("Volume \"%s\" renamed to \"%s\""), oldName, m_CliNewName ) );
+	return 0;
+}
+
+// prints "label: value" lines with the values aligned
+static void PrintInfoLines( const std::vector<std::pair<wxString, wxString> >& lines ) {
+	size_t width = 0;
+	for( size_t i = 0; i < lines.size(); i++ ) {
+		if( lines[i].first.length() > width )
+			width = lines[i].first.length();
+	}
+	for( size_t i = 0; i < lines.size(); i++ )
+		CUtils::MsgStdout( PadRight( lines[i].first + wxT(":"), width + 1 ) + wxT(" ") + lines[i].second );
+}
+
+int CVvvApp::CliInfo() {
+	std::vector<std::pair<wxString, wxString> > lines;
+	if( m_CliVolumeName.empty() ) {
+		// catalog information
+		CBaseDB* db = CBaseDB::GetDatabase();
+		long volumeCount = 0;
+		CVolumes vol;
+		vol.DBStartQueryListVolumes();
+		while( !vol.IsEOF() ) {
+			volumeCount++;
+			vol.DBNextRow();
+		}
+		lines.push_back( std::make_pair( _("Catalog"), db->GetDatabaseName() ) );
+		lines.push_back( std::make_pair( _("Database version"), CUtils::long2string( db->GetDatabaseVersion() )
+			+ wxT(" (") + _("expected") + wxT(": ") + CUtils::long2string( CUtils::GetExpectedDatabaseVersion() ) + wxT(")") ) );
+		lines.push_back( std::make_pair( _("Volumes"), CUtils::long2string( volumeCount ) ) );
+	}
+	else {
+		// information about one volume
+		CVolumes vol;
+		vol.VolumeName = m_CliVolumeName;
+		const int64_t volumeID = vol.GetIDFromName();
+		if( volumeID < 0 ) {
+			CUtils::MsgStderr( _("Volume name not found") );
+			return 2;
+		}
+		CVolumes volume( volumeID );
+		lines.push_back( std::make_pair( _("ID"), CUtils::long2string( volumeID ) ) );
+		lines.push_back( std::make_pair( _("Name"), volume.VolumeName ) );
+		lines.push_back( std::make_pair( _("Path"), volume.PhysicalPath ) );
+		lines.push_back( std::make_pair( _("Description"), volume.VolumeDescription ) );
+		lines.push_back( std::make_pair( _("Cataloged"), volume.CatalogDate.IsValid() ? volume.CatalogDate.FormatISOCombined( ' ' ) : wxString( wxT("-") ) ) );
+		lines.push_back( std::make_pair( _("Last update"), volume.LastUpdateDate.IsValid() ? volume.LastUpdateDate.FormatISOCombined( ' ' ) : wxString( wxT("-") ) ) );
+		if( volume.HasSpaceInfo() ) {
+			lines.push_back( std::make_pair( _("Total space"), CUtils::HumanReadableFileSize( volume.TotalSpace ) ) );
+			lines.push_back( std::make_pair( _("Free space"), CUtils::HumanReadableFileSize( volume.FreeSpace ) ) );
+		}
+	}
+	PrintInfoLines( lines );
 	return 0;
 }
 

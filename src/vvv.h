@@ -134,6 +134,9 @@ private:
 		cliNoCommand,		// start the GUI
 		cliUpdateVolume,
 		cliCatalogVolume,
+		cliRemoveVolume,
+		cliRenameVolume,
+		cliInfo,
 		cliList,
 		cliSearch,
 		cliExport,
@@ -151,6 +154,9 @@ private:
 	// the single commands, each returns the exit code
 	int CliUpdateVolume();
 	int CliCatalogVolume();
+	int CliRemoveVolume();
+	int CliRenameVolume();
+	int CliInfo();
 	int CliList();
 	int CliSearch();
 	int CliExport();
@@ -179,6 +185,7 @@ private:
 	CliCommand m_CliCommand;
 	// parameters of the command
 	wxString m_CliVolumeName;
+	wxString m_CliNewName;
 	wxString m_CliVolumePath;
 	wxString m_CliSearchText;
 	wxString m_CliSearchMode;
