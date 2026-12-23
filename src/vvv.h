@@ -135,7 +135,12 @@ private:
 		cliUpdateVolume,
 		cliCatalogVolume,
 		cliList,
-		cliSearch
+		cliSearch,
+		cliExport,
+		cliBackup,
+		cliRestore,
+		cliCompact,
+		cliConvert
 	};
 
 	// runs the command given on the command line, returns the exit code
@@ -145,6 +150,11 @@ private:
 	int CliCatalogVolume();
 	int CliList();
 	int CliSearch();
+	int CliExport();
+	int CliBackup();
+	int CliRestore();
+	int CliCompact();
+	int CliConvert();
 	// prints the result line of a catalog/update scan
 	static void PrintScanCounts( const wxString& title, long added, long updated, long deleted, long deletedFolders, long unchanged );
 
@@ -169,6 +179,11 @@ private:
 	wxString m_CliVolumePath;
 	wxString m_CliSearchText;
 	wxString m_CliSearchMode;
+	wxString m_CliOutputFile;
+	wxString m_CliSeparator;
+	bool m_CliNoHeaders;
+	wxString m_CliBackupFile;
+	wxString m_CliTargetFile;
 	bool m_CliNoAudio;
 	bool m_CliRecursive;
 	bool m_CliFolders;

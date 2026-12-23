@@ -4429,25 +4429,6 @@ wxString CMainFrame::ConvertOldCatalog( wxString fileName ) {
 }
 #endif
 
-// The Firebird restore service under Windows creates the database file with an
-// all-uppercase name: rename it back to the requested name via a temporary file.
-static void NormalizeRestoredFileName( wxString databaseFile )
-{
-#ifdef __WXMSW__
-	wxFileName fn(databaseFile);
-	wxString name = fn.GetFullName();
-	wxString path = fn.GetPath( wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR );
-	wxString ucDatabaseFile = path + name.Upper();
-	wxString tmpDatabaseFile = ucDatabaseFile + wxT("$$tmp$$");
-	if( wxFileExists(tmpDatabaseFile) )
-		wxRemoveFile( tmpDatabaseFile );
-	wxRenameFile( ucDatabaseFile, tmpDatabaseFile, false );
-	wxRenameFile( tmpDatabaseFile, databaseFile, false );
-#else
-	(void) databaseFile;
-#endif
-}
-
 // Tables whose row counts are compared between the original and the compacted
 // catalog during a database compaction.
 static const wxChar* CompactTables[] = {
@@ -4528,7 +4509,7 @@ wxString CMainFrame::RestoreDatabase( wxString caption, wxString backupName ) {
 	CBaseDB::CreateFirebirdDatabaseOnDisk( serverName, userName, password, backupName, databaseFile );
 	
 	// since under Windows the restore process creates an all-uppercase file name, rename it to the original name
-	NormalizeRestoredFileName( databaseFile );
+	CUtils::NormalizeRestoredFileName( databaseFile );
 
 	return databaseFile;
 
@@ -4693,7 +4674,7 @@ void CMainFrame::OnFileRestoreClick( wxCommandEvent& WXUNUSED(event) )
 	CBaseDB::CreateFirebirdDatabaseOnDisk( serverName, userName, password, backupFile, databaseFile );
 
 	// since under Windows the restore process creates an all-uppercase file name, rename it to the original name
-	NormalizeRestoredFileName( databaseFile );
+	CUtils::NormalizeRestoredFileName( databaseFile );
 
 	CUtils::MsgInfo( _("Restore completed") );
 
@@ -4788,7 +4769,7 @@ void CMainFrame::OnFileCompactClick( wxCommandEvent& WXUNUSED(event) )
 		// restore the backup into a temp file
 		pd.Pulse( _("Rebuilding the catalog, please wait...") + compactNotice );
 		CBaseDB::CreateFirebirdDatabaseOnDisk( serverName, userName, password, backupFile, tempFile, pulseProgress );
-		NormalizeRestoredFileName( tempFile );
+		CUtils::NormalizeRestoredFileName( tempFile );
 
 		// verify that the rebuilt catalog contains the same data: compare the row counts of every table
 		pd.Pulse( _("Verifying the catalog, please wait...") + compactNotice );
@@ -5024,7 +5005,7 @@ bool CMainFrame::ConvertOldCatalogInPlace( wxString fileName, wxString oldFile )
 		// restore the backup with the current engine into a temporary file
 		pd.Pulse( _("Rebuilding the catalog, please wait...") );
 		CBaseDB::CreateFirebirdDatabaseOnDisk( serverName, userName, password, backupFile, tempFile );
-		NormalizeRestoredFileName( tempFile );
+		CUtils::NormalizeRestoredFileName( tempFile );
 
 		// verify that the rebuilt catalog contains the same data: compare the
 		// row counts of every table. The old counts are read with the helper

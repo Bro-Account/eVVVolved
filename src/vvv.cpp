@@ -57,6 +57,8 @@
 #include "wx/cmdline.h"
 #include "wx/msgout.h"
 #include "wx/tokenzr.h"
+#include "wx/wfstream.h"
+#include "wx/txtstrm.h"
 #include "wx/filename.h"
 #include "wx/filefn.h"
 #include "wx/sysopt.h"
@@ -74,6 +76,7 @@
 #include "data_interface/data_error.h"
 #include "data_interface/paths.h"
 #include "data_interface/files.h"
+#include "data_interface/firebird_db.h"
 #include "decode_search_string.h"
 #include "chooselang.h"
 
@@ -126,6 +129,9 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 	{ wxCMD_LINE_OPTION, NULL, "volume", "volume to search in (search command)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "path", "folder to search in, inside the volume (search command)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "mode", "search mode: equal, starts-with or contains (search command, default: contains)", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_OPTION, NULL, "output", "writes to this file instead of the standard output (export command)", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_OPTION, NULL, "separator", "field separator, \"tab\" for a TAB (export command, default: \",\")", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_SWITCH, NULL, "no-headers", "does not write the column headers (export command)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_PARAM, NULL, NULL, "command and its parameters, or a catalog to open", wxCMD_LINE_VAL_STRING, wxCMD_LINE_PARAM_OPTIONAL | wxCMD_LINE_PARAM_MULTIPLE },
 	{ wxCMD_LINE_NONE }
 };
@@ -345,6 +351,67 @@ static bool PathIsInside( const wxString& path, const wxString& folder ) {
 	return path.StartsWith( prefix );
 }
 
+// quotes a CSV field like the GUI export: always quoted, inner quotes doubled
+static wxString FormatStringForCSV( wxString s ) {
+	s.Replace( wxT("\""), wxT("\"\"") );
+	return wxT("\"") + s + wxT("\"");
+}
+
+// writes one CSV line to the file stream, or to stdout when out is NULL
+static void WriteCsvLine( wxTextOutputStream* out, const wxString& line ) {
+	if( out != NULL )
+		*out << line << endl;
+	else
+		CUtils::MsgStdout( line );
+}
+
+// writes the CSV rows of a folder and of its subfolders
+static void ExportFolderRows( wxTextOutputStream* out, const wxString& separator,
+	int64_t volumeID, int64_t folderID, const wxString& volumeName, const wxString& folderPath ) {
+	CFiles files;
+	files.DBStartQueryListFiles( folderID );
+	while( !files.IsEOF() ) {
+		if( !files.IsFolder() ) {
+			wxString row = FormatStringForCSV( volumeName ) + separator
+				+ FormatStringForCSV( folderPath ) + separator
+				+ FormatStringForCSV( files.FileName ) + separator
+				+ files.FileSize.ToString() + separator
+				+ FormatStringForCSV( files.FileExt ) + separator;
+			if( files.DateTime.IsValid() )
+				row += files.DateTime.FormatISOCombined( ' ' );
+			row += separator;
+			row += FormatStringForCSV( files.FileDescription );
+			WriteCsvLine( out, row );
+		}
+		files.DBNextRow();
+	}
+
+	std::vector<std::pair<int64_t, wxString> > subfolders;
+	ReadSubfolders( volumeID, folderID, subfolders );
+	for( size_t i = 0; i < subfolders.size(); i++ )
+		ExportFolderRows( out, separator, volumeID, subfolders[i].first, volumeName, JoinPath( folderPath, subfolders[i].second ) );
+}
+
+// writes the CSV rows of one volume, or of one folder inside it
+static void ExportVolume( wxTextOutputStream* out, const wxString& separator, int64_t volumeID, int64_t folderID, const wxString& folderPath ) {
+	CVolumes volume( volumeID );
+	const wxString volumeName = volume.VolumeName;
+	if( folderID >= 0 ) {
+		ExportFolderRows( out, separator, volumeID, folderID, volumeName, folderPath );
+		return;
+	}
+
+	std::vector<int64_t> rootIDs;
+	CPaths root;
+	root.DBStartQueryListPaths( volumeID, CNullableLong() );
+	while( !root.IsEOF() ) {
+		rootIDs.push_back( (int64_t) root.PathID );
+		root.DBNextRow();
+	}
+	for( size_t i = 0; i < rootIDs.size(); i++ )
+		ExportFolderRows( out, separator, volumeID, rootIDs[i], volumeName, wxEmptyString );
+}
+
 
 /*!
  * Constructor for CVvvApp
@@ -409,6 +476,11 @@ bool CVvvApp::OnInit()
 	m_CliVolumePath = wxEmptyString;
 	m_CliSearchText = wxEmptyString;
 	m_CliSearchMode = wxEmptyString;
+	m_CliOutputFile = wxEmptyString;
+	m_CliSeparator = wxEmptyString;
+	m_CliNoHeaders = false;
+	m_CliBackupFile = wxEmptyString;
+	m_CliTargetFile = wxEmptyString;
 	m_CliNoAudio = false;
 	m_CliRecursive = false;
 	m_CliFolders = false;
@@ -435,7 +507,17 @@ bool CVvvApp::OnInit()
 		"  list    <catalog> [volume name] [path]\n"
 		"          lists the volumes, or the content of a volume folder\n"
 		"  search  <catalog> <text> [--volume <volume name>] [--path <folder>] [--mode <mode>]\n"
-		"          searches the file names, with the same syntax as the GUI search box\n" ) );
+		"          searches the file names, with the same syntax as the GUI search box\n"
+		"  export  <catalog> [volume name] [path]\n"
+		"          exports the catalog, a volume or a folder to CSV\n"
+		"  backup  <catalog> <backup file>\n"
+		"          backs up the catalog\n"
+		"  restore <backup file> <catalog>\n"
+		"          restores a backup into a new catalog\n"
+		"  compact <catalog>\n"
+		"          rebuilds the catalog, removing unused space\n"
+		"  convert <catalog>\n"
+		"          converts a VVV 1.5 catalog to the current format\n" ) );
 	int res;
 	{
 		wxLogNull log;
@@ -483,6 +565,26 @@ bool CVvvApp::OnInit()
 				m_CliCommand = cliSearch;
 				paramIndex = 1;
 			}
+			else if( firstParam == wxT("export") ) {
+				m_CliCommand = cliExport;
+				paramIndex = 1;
+			}
+			else if( firstParam == wxT("backup") ) {
+				m_CliCommand = cliBackup;
+				paramIndex = 1;
+			}
+			else if( firstParam == wxT("restore") ) {
+				m_CliCommand = cliRestore;
+				paramIndex = 1;
+			}
+			else if( firstParam == wxT("compact") ) {
+				m_CliCommand = cliCompact;
+				paramIndex = 1;
+			}
+			else if( firstParam == wxT("convert") ) {
+				m_CliCommand = cliConvert;
+				paramIndex = 1;
+			}
 		}
 
 		if( m_CliCommand == cliNoCommand ) {
@@ -501,10 +603,14 @@ bool CVvvApp::OnInit()
 				m_CatalogName = cmdParser.GetParam( 0 );
 		}
 		else {
-			// the first parameter of every command is the catalog
-			if( paramCount > paramIndex )
-				m_CatalogName = cmdParser.GetParam( paramIndex );
-			paramIndex++;
+			// the first parameter of most commands is the catalog to open;
+			// restore creates its catalog and convert replaces an old one that
+			// cannot be opened, so nothing is opened for them
+			if( m_CliCommand != cliRestore && m_CliCommand != cliConvert ) {
+				if( paramCount > paramIndex )
+					m_CatalogName = cmdParser.GetParam( paramIndex );
+				paramIndex++;
+			}
 
 			switch( m_CliCommand ) {
 				case cliUpdateVolume:
@@ -528,6 +634,7 @@ bool CVvvApp::OnInit()
 					}
 					break;
 				case cliList:
+				case cliExport:
 					// optional volume name and folder path inside it
 					if( paramCount > paramIndex )
 						m_CliVolumeName = cmdParser.GetParam( paramIndex );
@@ -535,6 +642,14 @@ bool CVvvApp::OnInit()
 					if( paramCount > paramIndex )
 						m_CliVolumePath = cmdParser.GetParam( paramIndex );
 					paramIndex++;
+					if( m_CliCommand == cliExport ) {
+						wxString value;
+						if( cmdParser.Found( wxT("output"), &value ) )
+							m_CliOutputFile = value;
+						if( cmdParser.Found( wxT("separator"), &value ) )
+							m_CliSeparator = value;
+						m_CliNoHeaders = cmdParser.Found( wxT("no-headers") );
+					}
 					break;
 				case cliSearch:
 					// <search text>; the scope comes from --volume and --path
@@ -550,6 +665,27 @@ bool CVvvApp::OnInit()
 						if( cmdParser.Found( wxT("mode"), &value ) )
 							m_CliSearchMode = value;
 					}
+					break;
+				case cliBackup:
+					// <backup file>
+					if( paramCount > paramIndex )
+						m_CliBackupFile = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					break;
+				case cliRestore:
+					// <backup file> <catalog to create>
+					if( paramCount > paramIndex )
+						m_CliBackupFile = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					if( paramCount > paramIndex )
+						m_CliTargetFile = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					break;
+				case cliConvert:
+					// <catalog to convert in place>
+					if( paramCount > paramIndex )
+						m_CliTargetFile = cmdParser.GetParam( paramIndex );
+					paramIndex++;
 					break;
 				default:
 					break;
@@ -572,6 +708,13 @@ bool CVvvApp::OnInit()
 			if( m_CliCommand != cliSearch
 				&& ( cmdParser.Found( wxT("volume") ) || cmdParser.Found( wxT("path") ) || cmdParser.Found( wxT("mode") ) ) ) {
 				CUtils::MsgStderr( _("The --volume, --path and --mode options are only valid with the search command") );
+				CUtils::MsgStdout( cmdParser.GetUsageString() );
+				m_CliEarlyExitCode = 1;
+				return true;
+			}
+			if( m_CliCommand != cliExport
+				&& ( cmdParser.Found( wxT("output") ) || cmdParser.Found( wxT("separator") ) || cmdParser.Found( wxT("no-headers") ) ) ) {
+				CUtils::MsgStderr( _("The --output, --separator and --no-headers options are only valid with the export command") );
 				CUtils::MsgStdout( cmdParser.GetUsageString() );
 				m_CliEarlyExitCode = 1;
 				return true;
@@ -604,12 +747,18 @@ bool CVvvApp::OnInit()
 			}
 
 			bool missing = m_CatalogName.empty();
-			if( m_CliCommand == cliUpdateVolume )
+			if( m_CliCommand == cliRestore )
+				missing = m_CliBackupFile.empty() || m_CliTargetFile.empty();
+			else if( m_CliCommand == cliConvert )
+				missing = m_CliTargetFile.empty();
+			else if( m_CliCommand == cliUpdateVolume )
 				missing = missing || m_CliVolumeName.empty() || m_CliVolumePath.empty();
 			else if( m_CliCommand == cliCatalogVolume )
 				missing = missing || m_CliVolumePath.empty();
 			else if( m_CliCommand == cliSearch )
 				missing = missing || m_CliSearchText.empty();
+			else if( m_CliCommand == cliBackup )
+				missing = missing || m_CliBackupFile.empty();
 			if( missing ) {
 				CUtils::MsgStderr( _("Not enough parameters on the command line") );
 				CUtils::MsgStdout( cmdParser.GetUsageString() );
@@ -844,6 +993,14 @@ bool CVvvApp::OnExceptionInMainLoop() {
 
 
 int CVvvApp::RunCliCommand() {
+	if( m_CliCommand == cliRestore ) {
+		// restore creates the catalog: no database is open
+		return CliRestore();
+	}
+	if( m_CliCommand == cliConvert ) {
+		// convert replaces an old catalog that this version cannot open
+		return CliConvert();
+	}
 	if( CBaseDB::GetDatabase() == NULL ) {
 		// opening the catalog failed, the reason has already been reported
 		return 2;
@@ -857,6 +1014,12 @@ int CVvvApp::RunCliCommand() {
 			return CliList();
 		case cliSearch:
 			return CliSearch();
+		case cliExport:
+			return CliExport();
+		case cliBackup:
+			return CliBackup();
+		case cliCompact:
+			return CliCompact();
 		default:
 			return 1;
 	}
@@ -1077,6 +1240,493 @@ int CVvvApp::CliSearch() {
 		}
 		files.DBNextRow();
 	}
+	return 0;
+}
+
+int CVvvApp::CliExport() {
+	wxString separator = m_CliSeparator;
+	if( separator.empty() )
+		separator = wxT(",");
+	if( separator == wxT("tab") )
+		separator = wxT("\t");
+
+	// the output can be a file or the standard output
+	wxFFileOutputStream* fileOutput = NULL;
+	wxTextOutputStream* csvOutput = NULL;
+	if( !m_CliOutputFile.empty() ) {
+		fileOutput = new wxFFileOutputStream( m_CliOutputFile );
+		if( !fileOutput->IsOk() ) {
+			CUtils::MsgStderr( _("Unable to create the file.") );
+			delete fileOutput;
+			return 2;
+		}
+		csvOutput = new wxTextOutputStream( *fileOutput );
+
+		// the text stream writes UTF-8; the BOM lets spreadsheet programs read
+		// non-Latin characters correctly (the GUI export does the same)
+		*csvOutput << wxT("\uFEFF");
+	}
+
+	if( !m_CliNoHeaders )
+		WriteCsvLine( csvOutput, _("Volume") + separator + _("Path") + separator + _("Name") + separator
+			+ _("Size") + separator + _("Ext") + separator + _("Last modified") + separator + _("Description") );
+
+	int exitCode = 0;
+	if( m_CliVolumeName.empty() ) {
+		// all volumes
+		CVolumes vol;
+		vol.DBStartQueryListVolumes();
+		while( !vol.IsEOF() ) {
+			ExportVolume( csvOutput, separator, (int64_t) vol.VolumeID, -1, wxEmptyString );
+			vol.DBNextRow();
+		}
+	}
+	else {
+		CVolumes vol;
+		vol.VolumeName = m_CliVolumeName;
+		const int64_t volumeID = vol.GetIDFromName();
+		if( volumeID < 0 ) {
+			CUtils::MsgStderr( _("Volume name not found") );
+			exitCode = 2;
+		}
+		else {
+			CVolumes volume( volumeID );
+			wxString folderPath = volume.PhysicalPath;
+			int64_t folderID = -1;
+			if( !m_CliVolumePath.empty() ) {
+				folderID = FindFolderID( volumeID, volume.PhysicalPath, m_CliVolumePath, folderPath );
+				if( folderID < 0 ) {
+					CUtils::MsgStderr( _("The path was not found in the volume") );
+					exitCode = 2;
+				}
+			}
+			if( exitCode == 0 ) {
+				if( folderID >= 0 ) {
+					// the path column is relative to the volume
+					wxString relative = folderPath.Mid( volume.PhysicalPath.length() );
+					while( relative.StartsWith( wxFileName::GetPathSeparator() ) )
+						relative = relative.Mid( 1 );
+					folderPath = relative;
+				}
+				ExportVolume( csvOutput, separator, volumeID, folderID, folderPath );
+			}
+		}
+	}
+
+	delete csvOutput;
+	delete fileOutput;
+	return exitCode;
+}
+
+int CVvvApp::CliBackup() {
+	if( wxFileExists( m_CliBackupFile ) ) {
+		CUtils::MsgStderr( _("The backup file already exists: ") + m_CliBackupFile );
+		return 2;
+	}
+
+	wxString serverName, userName, password;
+	mainWindow->DBConnectionData.GetConnectionData( serverName, userName, password );
+	CBaseDB::BackupFirebirdDatabase( serverName, userName, password, m_CliBackupFile, CBaseDB::GetDatabase()->GetDatabaseName() );
+	CUtils::MsgStdout( _("Backup completed: ") + m_CliBackupFile );
+	return 0;
+}
+
+int CVvvApp::CliRestore() {
+	if( !wxFileExists( m_CliBackupFile ) ) {
+		CUtils::MsgStderr( _("The backup file does not exist: ") + m_CliBackupFile );
+		return 2;
+	}
+	if( wxFileExists( m_CliTargetFile ) ) {
+		CUtils::MsgStderr( _("The catalog file already exists: ") + m_CliTargetFile );
+		return 2;
+	}
+
+	// check that the file can be created
+	{
+		wxFile f;
+		wxLogNull ln;
+		if( !f.Create( m_CliTargetFile ) ) {
+			CUtils::MsgStderr( _("Unable to create the file: ") + m_CliTargetFile );
+			return 2;
+		}
+		f.Close();
+		wxRemoveFile( m_CliTargetFile );
+	}
+
+	// the restore runs on this machine: use the embedded server's credentials
+	CBaseDB::CreateFirebirdDatabaseOnDisk( wxEmptyString, wxT("SYSDBA"), wxT("masterkey"), m_CliBackupFile, m_CliTargetFile );
+	CUtils::NormalizeRestoredFileName( m_CliTargetFile );
+	CUtils::MsgStdout( _("Restore completed: ") + m_CliTargetFile );
+	return 0;
+}
+
+// Tables whose row counts are compared between the original and the compacted
+// catalog (the same list as the GUI compaction in mainframe.cpp).
+static const wxChar* CompactTables[] = {
+	wxT("VOLUMES"), wxT("PATHS"), wxT("FILES"), wxT("FILES_AUDIO_METADATA"),
+	wxT("VIRTUAL_PATHS"), wxT("VIRTUAL_FILES"), wxT("SERVICE")
+};
+
+// counts the rows of a table; throws in case of errors
+static wxLongLong CompactCountRows( IBPP::Database& ibdb, const wxChar* table ) {
+	IBPP::Transaction tr = IBPP::TransactionFactory( ibdb, IBPP::amRead );
+	tr->Start();
+	IBPP::Statement st = IBPP::StatementFactory( ibdb, tr );
+	wxString sql = wxString( wxT("select count(*) as N from ") ) + table;
+	st->Prepare( CUtils::wx2std( sql ) );
+	st->Execute();
+	st->Fetch();
+	int64_t n;
+	st->Get( "N", n );
+	tr->Commit();
+	return (wxLongLong) n;
+}
+
+int CVvvApp::CliCompact() {
+	CBaseDB* db = CBaseDB::GetDatabase();
+	const wxString catalogName = db->GetDatabaseName();
+
+	// the sizes and names of all the involved files
+	wxULongLong oldSize;
+	{
+		wxLogNull ln;
+		oldSize = wxFileName::GetSize( catalogName );
+	}
+	wxFileName catFn( catalogName );
+	const wxString path = catFn.GetPath( wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR );
+	const wxString baseName = catFn.GetName();
+	const wxString sep = wxString( wxFileName::GetPathSeparator() );
+	const wxString bakFile = path + baseName + wxT(".pre-compact.bak");
+	const wxString workDir = path + baseName + wxT("-compact-") + wxDateTime::Now().Format( wxT("%Y%m%d-%H%M%S") );
+
+	if( wxFileExists( bakFile ) ) {
+		CUtils::MsgStderr( _("Unable to compact: a backup of a previous compaction is still present: ") + bakFile );
+		return 2;
+	}
+
+	// the backup plus the rebuilt catalog need roughly the size of the current
+	// file, refuse in advance if the drive does not have that much space
+	const double neededBytes = oldSize.ToDouble() * 2.0;
+	wxLongLong totalDisk = 0, freeDisk = 0;
+	if( neededBytes > 0 && wxGetDiskSpace( path, &totalDisk, &freeDisk ) && freeDisk > 0 ) {
+		if( freeDisk.ToDouble() < neededBytes ) {
+			CUtils::MsgStderr( wxString::Format( _("Unable to compact: not enough free space in %s."), path.c_str() ) );
+			return 2;
+		}
+	}
+
+	bool originalRenamed = false;	// the original catalog has been renamed to bakFile
+	try {
+		if( !wxFileName::Mkdir( workDir ) )
+			throw wxString( _("Unable to create the temporary folder: ") + workDir );
+
+		wxString serverName, userName, password;
+		mainWindow->DBConnectionData.GetConnectionData( serverName, userName, password );
+		const wxString backupFile = workDir + sep + wxT("compact.fbk");
+		const wxString tempFile = workDir + sep + baseName + wxT("-compact.vvv");
+
+		// backup the open catalog and rebuild it
+		CBaseDB::BackupFirebirdDatabase( serverName, userName, password, backupFile, catalogName );
+		CBaseDB::CreateFirebirdDatabaseOnDisk( serverName, userName, password, backupFile, tempFile );
+		CUtils::NormalizeRestoredFileName( tempFile );
+
+		// verify that the rebuilt catalog contains the same data: compare the
+		// row counts of every table
+		IBPP::Database origDb = ( (CFirebirdDB*) db )->GetIBPPDB();
+		IBPP::Database newDb = IBPP::DatabaseFactory( CUtils::wx2std( serverName ), CUtils::wx2std( tempFile ), CUtils::wx2std( userName ), CUtils::wx2std( password ) );
+		newDb->Connect();
+		wxString mismatch;
+		for( size_t i = 0; i < WXSIZEOF( CompactTables ); i++ ) {
+			wxLongLong n1 = CompactCountRows( origDb, CompactTables[i] );
+			wxLongLong n2 = CompactCountRows( newDb, CompactTables[i] );
+			if( n1 != n2 )
+				mismatch += wxString( wxT("\n    ") ) + CompactTables[i] + wxT(": ") + n1.ToString() + wxT(" / ") + n2.ToString();
+		}
+		newDb->Disconnect();
+
+		if( !mismatch.empty() )
+			throw wxString( _("Compaction failed: the row counts of the rebuilt catalog do not match the original.") + mismatch );
+
+		// close the catalog: the file must not be in use while it is renamed
+		db->Disconnect();
+		CBaseDB::DeleteFirebirdDatabase();
+
+		// swap the files
+		if( !wxRenameFile( catalogName, bakFile, false ) )
+			throw wxString( _("Unable to rename the catalog file to: ") + bakFile + _(". Nothing has been removed: the catalog file is unchanged.") );
+		originalRenamed = true;
+		if( !wxRenameFile( tempFile, catalogName, false ) ) {
+			// put the original back in place
+			if( !wxRenameFile( bakFile, catalogName, false ) )
+				throw wxString( _("Unable to return the original catalog into place after a failed rename: ") + bakFile );
+			originalRenamed = false;
+			throw wxString( _("Unable to rename the compacted catalog into place: ") + catalogName + _(". The original catalog has been left in place, unchanged.") );
+		}
+		originalRenamed = false;	// the compacted file is now the catalog
+	}
+	catch( wxString& msg ) {
+		if( originalRenamed )
+			wxRenameFile( bakFile, catalogName, false );
+		wxLogNull logNo;	// suppress the file-level errors of the removal
+		wxFileName::Rmdir( workDir, wxPATH_RMDIR_RECURSIVE );
+		CUtils::MsgStderr( msg );
+		return 2;
+	}
+	catch( IBPP::Exception& e ) {
+		if( originalRenamed )
+			wxRenameFile( bakFile, catalogName, false );
+		wxLogNull logNo;
+		wxFileName::Rmdir( workDir, wxPATH_RMDIR_RECURSIVE );
+		CUtils::MsgStderr( _("Compaction failed. The original catalog has been left in place, unchanged.\n\n") + CUtils::std2wx( e.ErrorMessage() ) );
+		return 2;
+	}
+
+	// the work folder is not needed anymore; the engine can hold the files
+	// for a short while, so retry the removal a few times
+	{
+		wxLogNull logNo;
+		bool removed = wxFileName::Rmdir( workDir, wxPATH_RMDIR_RECURSIVE );
+		for( int retry = 0; !removed && retry < 5; retry++ ) {
+			wxMilliSleep( 400 );
+			removed = wxFileName::Rmdir( workDir, wxPATH_RMDIR_RECURSIVE );
+		}
+		if( !removed )
+			CUtils::MsgStderr( _("Unable to remove the temporary folder: ") + workDir );
+	}
+
+	wxULongLong newSize;
+	{
+		wxLogNull ln;
+		newSize = wxFileName::GetSize( catalogName );
+	}
+	CUtils::MsgStdout( _("Compaction completed: ")
+		+ CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) oldSize.GetValue() ) )
+		+ wxT(" -> ") + CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) newSize.GetValue() ) ) );
+	CUtils::MsgStdout( _("The pre-compaction catalog has been kept as: ") + bakFile );
+	return 0;
+}
+
+// The conversion helpers below are the same as in mainframe.cpp: the GUI
+// conversion runs from an open window, the command line one has no window.
+
+// builds a quoted command line of a helper tool call
+static wxString HelperCommand( const wxChar* const* args ) {
+	wxString cmd;
+	for( int i = 0; args[i] != NULL; i++ ) {
+		if( !cmd.empty() ) cmd += wxT(" ");
+		cmd += wxT("\"") + wxString( args[i] ) + wxT("\"");
+	}
+	return cmd;
+}
+
+// returns a unique name for the old catalog next to fileName:
+// <name>-vvv15.vvv, then <name>-vvv15 (2).vvv, (3), ...
+static wxString OldCatalogUniqueName( const wxString& fileName ) {
+	wxFileName fn( fileName );
+	wxString path = fn.GetPath( wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR );
+	wxString oldFile = path + fn.GetName() + wxT("-vvv15.vvv");
+	if( !wxFileExists( oldFile ) ) return oldFile;
+	for( int i = 2; ; i++ ) {
+		wxString candidate = path + fn.GetName() + wxString::Format( wxT("-vvv15 (%d).vvv"), i );
+		if( !wxFileExists( candidate ) ) return candidate;
+	}
+}
+
+// locates a tool (gbak, isql) of the bundled old-engine helper folder, which is
+// next to the application: <data>/firebird-2.5/gbak(.exe), or the layout of a
+// Linux Firebird tarball: <data>/firebird-2.5/bin/gbak
+static wxString OldCatalogHelperTool( const wxString& helperDir, const wxString& tool ) {
+	wxString sep = wxString( wxFileName::GetPathSeparator() );
+#ifdef __WXMSW__
+	wxString ext = wxT(".exe");
+#else
+	wxString ext = wxEmptyString;
+#endif
+	wxString p = helperDir + sep + tool + ext;
+	if( wxFileExists( p ) ) return p;
+	return helperDir + sep + wxT("bin") + sep + tool + ext;
+}
+
+// returns the number of the last output line that contains nothing but digits,
+// or -1 when the output has no such line (the table does not exist or isql failed)
+static wxLongLong ParseIsqlCount( const wxString& outFile ) {
+	wxTextFile tf;
+	if( !tf.Open( outFile ) ) return -1;
+	wxLongLong count = -1;
+	for( size_t i = 0; i < tf.GetLineCount(); i++ ) {
+		wxString line = tf[i].Trim( true ).Trim( false );
+		if( line.empty() ) continue;
+		bool digitsOnly = true;
+		for( size_t c = 0; c < line.Length(); c++ ) {
+			if( line[c] < wxT('0') || line[c] > wxT('9') ) {
+				digitsOnly = false;
+				break;
+			}
+		}
+		if( digitsOnly ) count = wxAtoi( line );
+	}
+	return count;
+}
+
+int CVvvApp::CliConvert() {
+	const wxString fileName = m_CliTargetFile;
+	if( !wxFileExists( fileName ) ) {
+		CUtils::MsgStderr( _("The catalog file does not exist: ") + fileName );
+		return 2;
+	}
+
+	// the old engine that reads the ODS 11 catalog is a helper folder next to
+	// the application
+	wxString dataDir = CUtils::GetDataFilesPath();
+	if( !dataDir.EndsWith( wxFileName::GetPathSeparator() ) )
+		dataDir += wxFileName::GetPathSeparator();
+	const wxString helperDir = dataDir + wxT("firebird-2.5");
+	const wxString gbakExe = OldCatalogHelperTool( helperDir, wxT("gbak") );
+	const wxString isqlExe = OldCatalogHelperTool( helperDir, wxT("isql") );
+	if( !wxFileExists( gbakExe ) || !wxFileExists( isqlExe ) ) {
+		CUtils::MsgStderr( _("Unable to convert: the conversion helper is missing in the program folder: ") + helperDir );
+		return 2;
+	}
+
+	// sizes and names of all the involved files
+	wxULongLong oldSize;
+	{
+		wxLogNull ln;
+		oldSize = wxFileName::GetSize( fileName );
+	}
+	wxFileName catFn( fileName );
+	const wxString path = catFn.GetPath( wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR );
+	const wxString baseName = catFn.GetName();
+	const wxString sep = wxString( wxFileName::GetPathSeparator() );
+	const wxString oldFile = OldCatalogUniqueName( fileName );
+	const wxString workDir = path + baseName + wxT("-convert-") + wxDateTime::Now().Format( wxT("%Y%m%d-%H%M%S") );
+
+	// the backup plus the rebuilt catalog need roughly the size of the old
+	// catalog; refuse in advance if the drive does not have that much space
+	const double neededBytes = oldSize.ToDouble() * 2.0;
+	wxLongLong totalDisk = 0, freeDisk = 0;
+	if( neededBytes > 0 && wxGetDiskSpace( path, &totalDisk, &freeDisk ) && freeDisk > 0 ) {
+		if( freeDisk.ToDouble() < neededBytes ) {
+			CUtils::MsgStderr( wxString::Format( _("Unable to convert: not enough free space in %s."), path.c_str() ) );
+			return 2;
+		}
+	}
+
+	bool originalRenamed = false;	// the old catalog has been renamed to oldFile
+	try {
+		if( !wxFileName::Mkdir( workDir ) )
+			throw wxString( _("Unable to create the temporary folder: ") + workDir );
+
+		const wxString backupFile = workDir + sep + wxT("convert.fbk");
+		const wxString tempFile = workDir + sep + baseName + wxT("-fb5.vvv");
+
+		// backup the old catalog with the bundled old engine; the source is
+		// only read, the output goes into the temporary work folder
+		const wxChar* gbakArgs[] = {
+			gbakExe.c_str(), wxT("-b"), wxT("-g"),
+			fileName.c_str(), backupFile.c_str(),
+			wxT("-user"), wxT("SYSDBA"), wxT("-password"), wxT("masterkey"), NULL
+		};
+		wxArrayString backupOutput, backupErrors;
+		long rc = wxExecute( HelperCommand( gbakArgs ), backupOutput, backupErrors, wxEXEC_SYNC | wxEXEC_HIDE_CONSOLE );
+		if( rc != 0 || !wxFileExists( backupFile ) ) {
+			wxString log;
+			for( size_t i = 0; i < backupOutput.size(); i++ ) log += backupOutput[i] + wxT("\n");
+			for( size_t i = 0; i < backupErrors.size(); i++ ) log += backupErrors[i] + wxT("\n");
+			throw wxString( _("Unable to backup the old catalog. The original file has not been modified.\n\n") + log.Right( 1500 ) );
+		}
+
+		// restore the backup with the current engine into a temporary file
+		CBaseDB::CreateFirebirdDatabaseOnDisk( wxEmptyString, wxT("SYSDBA"), wxT("masterkey"), backupFile, tempFile );
+		CUtils::NormalizeRestoredFileName( tempFile );
+
+		// verify that the rebuilt catalog contains the same data: compare the
+		// row counts of every table. The old counts are read with the helper
+		// isql from the original file; a table without a count (a very old
+		// catalog, or an error) counts as a mismatch
+		IBPP::Database newDb = IBPP::DatabaseFactory( "", CUtils::wx2std( tempFile ), "SYSDBA", "masterkey" );
+		newDb->Connect();
+		wxString mismatch;
+		for( size_t i = 0; i < WXSIZEOF( CompactTables ); i++ ) {
+			wxString sqlFile = workDir + sep + wxT("count.sql");
+			wxString outFile = workDir + sep + wxT("count.out");
+			{
+				wxFFile sql( sqlFile, wxT("w") );
+				sql.Write( wxString( wxT("select count(*) as N from ") ) + CompactTables[i] + wxT(";\nquit;\n") );
+			}
+			const wxChar* isqlArgs[] = {
+				isqlExe.c_str(), wxT("-q"),
+				wxT("-user"), wxT("SYSDBA"), wxT("-password"), wxT("masterkey"),
+				fileName.c_str(), wxT("-i"), sqlFile.c_str(), wxT("-o"), outFile.c_str(), NULL
+			};
+			wxExecute( HelperCommand( isqlArgs ), wxEXEC_SYNC | wxEXEC_HIDE_CONSOLE );
+			wxLongLong nOld = ParseIsqlCount( outFile );
+			wxRemoveFile( outFile );
+
+			wxLongLong nNew = CompactCountRows( newDb, CompactTables[i] );
+			if( nOld == -1 || nOld != nNew )
+				mismatch += wxString( wxT("\n    ") ) + CompactTables[i] + wxT(": ")
+					+ ( nOld == -1 ? wxString( wxT("(missing)") ) : nOld.ToString() ) + wxT(" / ") + nNew.ToString();
+			wxRemoveFile( sqlFile );
+		}
+		newDb->Disconnect();
+
+		if( !mismatch.empty() )
+			throw wxString( _("Conversion failed: the row counts of the rebuilt catalog do not match the old one. Nothing was replaced.") + mismatch );
+
+		// swap the files: the old catalog gets a unique <name>-vvv15.vvv name,
+		// so VVV 1.5 can still open it, and the converted file takes its name
+		if( !wxRenameFile( fileName, oldFile, false ) )
+			throw wxString( _("Unable to rename the old catalog to: ") + oldFile + _(". Nothing has been removed: the catalog file is unchanged.") );
+		originalRenamed = true;
+		if( !wxRenameFile( tempFile, fileName, false ) ) {
+			// put the original back in place
+			if( !wxRenameFile( oldFile, fileName, false ) )
+				throw wxString( _("Unable to return the old catalog into place after a failed rename: ") + oldFile );
+			originalRenamed = false;
+			throw wxString( _("Unable to rename the converted catalog into place: ") + fileName + _(". The old catalog has been left in place, unchanged.") );
+		}
+		originalRenamed = false;	// the converted file is now the catalog
+	}
+	catch( wxString& msg ) {
+		if( originalRenamed )
+			wxRenameFile( oldFile, fileName, false );
+		wxLogNull logNo;	// suppress the file-level errors of the removal
+		wxFileName::Rmdir( workDir, wxPATH_RMDIR_RECURSIVE );
+		CUtils::MsgStderr( msg );
+		return 2;
+	}
+	catch( IBPP::Exception& e ) {
+		if( originalRenamed )
+			wxRenameFile( oldFile, fileName, false );
+		wxLogNull logNo;
+		wxFileName::Rmdir( workDir, wxPATH_RMDIR_RECURSIVE );
+		CUtils::MsgStderr( _("Conversion failed. The original catalog has been left in place, unchanged.\n\n") + CUtils::std2wx( e.ErrorMessage() ) );
+		return 2;
+	}
+
+	// the work folder is not needed anymore; the engine can hold the files for
+	// a short while, so retry the removal a few times
+	{
+		wxLogNull logNo;
+		bool removed = wxFileName::Rmdir( workDir, wxPATH_RMDIR_RECURSIVE );
+		for( int retry = 0; !removed && retry < 5; retry++ ) {
+			wxMilliSleep( 400 );
+			removed = wxFileName::Rmdir( workDir, wxPATH_RMDIR_RECURSIVE );
+		}
+		if( !removed )
+			CUtils::MsgStderr( _("Unable to remove the temporary folder: ") + workDir );
+	}
+
+	wxULongLong newSize;
+	{
+		wxLogNull ln;
+		newSize = wxFileName::GetSize( fileName );
+	}
+	CUtils::MsgStdout( _("Conversion completed: ")
+		+ CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) oldSize.GetValue() ) )
+		+ wxT(" -> ") + CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) newSize.GetValue() ) ) );
+	CUtils::MsgStdout( _("The old catalog has been kept as: ") + oldFile );
 	return 0;
 }
 

@@ -98,6 +98,10 @@ public:
 	// converts a long to a string
 	static wxString long2string( int64_t val );
 
+	// The Firebird restore service under Windows creates the database file
+	// with an all-uppercase name: rename it back to the requested name.
+	static void NormalizeRestoredFileName( wxString databaseFile );
+
 	// returns the name of the database containing the catalog structure changes, used to dynamically update a catalog
 	static wxString GetStructUpdateDbName(void);
 	static wxString GetDataFilesPath(void);

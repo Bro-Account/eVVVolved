@@ -134,6 +134,22 @@ void CUtils::MsgStdout( wxString msg ){
 	std::cout.flush();
 }
 
+void CUtils::NormalizeRestoredFileName( wxString databaseFile ) {
+#ifdef __WXMSW__
+	wxFileName fn( databaseFile );
+	wxString name = fn.GetFullName();
+	wxString path = fn.GetPath( wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR );
+	wxString ucDatabaseFile = path + name.Upper();
+	wxString tmpDatabaseFile = ucDatabaseFile + wxT("$$tmp$$");
+	if( wxFileExists( tmpDatabaseFile ) )
+		wxRemoveFile( tmpDatabaseFile );
+	wxRenameFile( ucDatabaseFile, tmpDatabaseFile, false );
+	wxRenameFile( tmpDatabaseFile, databaseFile, false );
+#else
+	( void ) databaseFile;
+#endif
+}
+
 void CUtils::MsgInfo( wxString infoMsg ){
 	wxMessageDialog dialog( NULL, infoMsg, applicationName, wxOK|wxICON_INFORMATION );
 	dialog.ShowModal();
