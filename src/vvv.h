@@ -174,6 +174,12 @@ private:
 	int CliShell();
 	// runs one line typed in the shell, returns false when the shell must end
 	bool RunShellLine( const wxString& catalogName, const wxString& cmdLine );
+	// the browse built-ins (cd, ls, pwd); returns true when the line was one
+	bool RunShellBuiltin( const wxArrayString& tokens );
+	void ShellList();
+	void ShellChangeDir( const wxString& target );
+	// the current location: "/" for the volume list, else volume\folder
+	wxString ShellLocation();
 	// reads the parameters of m_CliCommand from cmdParser, starting at
 	// paramIndex (right after the catalog); returns an error message or an
 	// empty string
@@ -210,6 +216,9 @@ private:
 	wxString m_CliTargetFile;
 	wxString m_CliFormat;	// text (default), json or csv
 	wxString m_CliLogFile;
+	// the shell's current location: an empty volume name is the volume list
+	wxString m_ShellVolumeName;
+	wxString m_ShellFolderPath;	// relative to the volume root, empty = root
 	// the database connection settings, used when no main window is created
 	CMainFrame::CDBConnectionData m_ConnectionData;
 	bool m_CliNoAudio;

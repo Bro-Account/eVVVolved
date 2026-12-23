@@ -1311,6 +1311,9 @@ static bool StdinIsTerminal() {
 // catalog, which is already open
 static wxString ShellUsageText() {
 	return _( "Commands (the catalog is already open):\n"
+		"  cd      [volume name or folder]  changes the current folder (cd .. goes up)\n"
+		"  ls      lists the current folder\n"
+		"  pwd     shows the current folder\n"
 		"  update  <volume name> <volume path>\n"
 		"  catalog <volume path> [--name <volume name>]\n"
 		"  remove  <volume name>\n"
@@ -1328,11 +1331,13 @@ int CVvvApp::CliShell() {
 	// the catalog stays open: each line runs a command against it
 	const bool interactive = StdinIsTerminal();
 	const wxString catalogName = m_CatalogName;
+	m_ShellVolumeName = wxEmptyString;
+	m_ShellFolderPath = wxEmptyString;
 	if( interactive )
 		CUtils::MsgStdout( wxString::Format( _("Interactive mode for %s: type exit to leave, -h for the commands."), catalogName ) );
 	while( true ) {
 		if( interactive ) {
-			std::cout << "vvv> ";
+			std::cout << ( m_ShellVolumeName.empty() ? wxString( wxT("vvv> ") ) : ShellLocation() + wxT("> ") );
 			std::cout.flush();
 		}
 		std::string line;
@@ -1354,6 +1359,10 @@ int CVvvApp::CliShell() {
 bool CVvvApp::RunShellLine( const wxString& catalogName, const wxString& cmdLine ) {
 	wxArrayString tokens = wxCmdLineParser::ConvertStringToArgs( cmdLine );
 	if( tokens.empty() )
+		return true;
+
+	// the browse built-ins (cd, ls, pwd) work on the current location
+	if( RunShellBuiltin( tokens ) )
 		return true;
 
 	// parse the line like the command line with the catalog already open:
@@ -1435,6 +1444,125 @@ bool CVvvApp::RunShellLine( const wxString& catalogName, const wxString& cmdLine
 		// compaction closes the catalog: the shell cannot continue
 		return false;
 	}
+	return true;
+}
+
+wxString CVvvApp::ShellLocation() {
+	if( m_ShellVolumeName.empty() )
+		return wxT("/");
+	wxString location = m_ShellVolumeName;
+	if( !m_ShellFolderPath.empty() )
+		location += wxFileName::GetPathSeparator() + m_ShellFolderPath;
+	return location;
+}
+
+void CVvvApp::ShellList() {
+	if( m_ShellVolumeName.empty() ) {
+		// the volume list: the list command already prints it as a table
+		m_CliFormat = wxEmptyString;
+		m_CliVolumeName = wxEmptyString;
+		CliList();
+		return;
+	}
+	CVolumes vol;
+	vol.VolumeName = m_ShellVolumeName;
+	const int64_t volumeID = vol.GetIDFromName();
+	if( volumeID < 0 ) {
+		CUtils::MsgStderr( _("Volume name not found") );
+		return;
+	}
+	CVolumes volume( volumeID );
+	wxString fullPath = volume.PhysicalPath;
+	const int64_t folderID = FindFolderID( volumeID, volume.PhysicalPath, m_ShellFolderPath, fullPath );
+	if( folderID < 0 ) {
+		CUtils::MsgStderr( _("The path was not found in the volume") );
+		return;
+	}
+
+	// short names only: the prompt already shows the folder
+	std::vector<std::pair<int64_t, wxString> > subfolders;
+	ReadSubfolders( volumeID, folderID, subfolders );
+	for( size_t i = 0; i < subfolders.size(); i++ )
+		CUtils::MsgStdout( subfolders[i].second + wxFileName::GetPathSeparator() );
+	CFiles files;
+	files.DBStartQueryListFiles( folderID );
+	while( !files.IsEOF() ) {
+		if( !files.IsFolder() )
+			CUtils::MsgStdout( files.FileName );
+		files.DBNextRow();
+	}
+}
+
+void CVvvApp::ShellChangeDir( const wxString& target ) {
+	if( m_ShellVolumeName.empty() ) {
+		// from the volume list: a volume name enters it, ".." stays
+		if( target == wxT("..") || target == wxT(".") || target == wxT("/") || target == wxT("\\") )
+			return;
+		CVolumes vol;
+		vol.VolumeName = target;
+		if( vol.GetIDFromName() < 0 ) {
+			CUtils::MsgStderr( _("Volume name not found") );
+			return;
+		}
+		m_ShellVolumeName = target;
+		m_ShellFolderPath = wxEmptyString;
+		return;
+	}
+
+	if( target == wxT("/") || target == wxT("\\") ) {
+		// the root of the volume
+		m_ShellFolderPath = wxEmptyString;
+		return;
+	}
+	if( target == wxT("..") ) {
+		if( m_ShellFolderPath.empty() ) {
+			// one level up from the volume root: the volume list
+			m_ShellVolumeName = wxEmptyString;
+			return;
+		}
+		const int sep = m_ShellFolderPath.Find( wxFileName::GetPathSeparator(), true );
+		m_ShellFolderPath = sep < 0 ? wxString() : m_ShellFolderPath.Left( sep );
+		return;
+	}
+
+	CVolumes vol;
+	vol.VolumeName = m_ShellVolumeName;
+	const int64_t volumeID = vol.GetIDFromName();
+	if( volumeID < 0 ) {
+		CUtils::MsgStderr( _("Volume name not found") );
+		return;
+	}
+	CVolumes volume( volumeID );
+
+	// the target is relative to the current folder
+	wxString candidate = target;
+	if( !m_ShellFolderPath.empty() && !wxIsAbsolutePath( target ) )
+		candidate = m_ShellFolderPath + wxFileName::GetPathSeparator() + target;
+	wxString fullPath = volume.PhysicalPath;
+	if( FindFolderID( volumeID, volume.PhysicalPath, candidate, fullPath ) < 0 ) {
+		CUtils::MsgStderr( _("The path was not found in the volume") );
+		return;
+	}
+	m_ShellFolderPath = fullPath.Mid( volume.PhysicalPath.length() );
+	while( m_ShellFolderPath.StartsWith( wxFileName::GetPathSeparator() ) )
+		m_ShellFolderPath = m_ShellFolderPath.Mid( 1 );
+}
+
+bool CVvvApp::RunShellBuiltin( const wxArrayString& tokens ) {
+	const wxString name = tokens[0];
+	if( name != wxT("cd") && name != wxT("ls") && name != wxT("pwd") )
+		return false;
+
+	if( name == wxT("pwd") )
+		CUtils::MsgStdout( ShellLocation() );
+	else if( name == wxT("ls") )
+		ShellList();
+	else if( tokens.size() == 1 )
+		CUtils::MsgStdout( ShellLocation() );	// like cmd: cd alone shows the location
+	else if( tokens.size() > 2 )
+		CUtils::MsgStderr( _("Too many parameters for cd") );
+	else
+		ShellChangeDir( tokens[1] );
 	return true;
 }
 
