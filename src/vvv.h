@@ -151,6 +151,8 @@ private:
 
 	// maps a command word to the command, cliNoCommand if it is not a command
 	static CliCommand CommandFromName( const wxString& name );
+	// the command word, for the log file
+	static wxString CommandName( CliCommand cmd );
 	// runs the command given on the command line, returns the exit code
 	int RunCliCommand();
 	// opens a catalog without creating the main window (command line
@@ -206,6 +208,8 @@ private:
 	bool m_CliNoHeaders;
 	wxString m_CliBackupFile;
 	wxString m_CliTargetFile;
+	wxString m_CliFormat;	// text (default), json or csv
+	wxString m_CliLogFile;
 	// the database connection settings, used when no main window is created
 	CMainFrame::CDBConnectionData m_ConnectionData;
 	bool m_CliNoAudio;
