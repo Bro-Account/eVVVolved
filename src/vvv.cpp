@@ -55,6 +55,7 @@
 
 #include "wx/log.h"
 #include "wx/cmdline.h"
+#include "wx/msgout.h"
 #include "wx/tokenzr.h"
 #include "wx/filename.h"
 #include "wx/filefn.h"
@@ -65,6 +66,7 @@
 
 #include <vector>
 #include <utility>
+#include <map>
 
 #include "vvv.h"
 #include "catalog_volume_functions.h"
@@ -72,6 +74,7 @@
 #include "data_interface/data_error.h"
 #include "data_interface/paths.h"
 #include "data_interface/files.h"
+#include "decode_search_string.h"
 #include "chooselang.h"
 
 #ifdef __WXMSW__
@@ -120,6 +123,9 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 	{ wxCMD_LINE_SWITCH, "r", "recursive", "lists the content of subfolders too (list command)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_SWITCH, NULL, "folders", "lists folders too, with a trailing separator (list command)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_SWITCH, NULL, "no-files", "lists only folders (list command)", wxCMD_LINE_VAL_NONE, 0 },
+	{ wxCMD_LINE_OPTION, NULL, "volume", "volume to search in (search command)", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_OPTION, NULL, "path", "folder to search in, inside the volume (search command)", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_OPTION, NULL, "mode", "search mode: equal, starts-with or contains (search command, default: contains)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_PARAM, NULL, NULL, "command and its parameters, or a catalog to open", wxCMD_LINE_VAL_STRING, wxCMD_LINE_PARAM_OPTIONAL | wxCMD_LINE_PARAM_MULTIPLE },
 	{ wxCMD_LINE_NONE }
 };
@@ -290,6 +296,55 @@ static int64_t FindFolderID( int64_t volumeID, const wxString& volumePath, const
 	return chain.back();
 }
 
+// the folder data needed to rebuild a physical path
+struct FolderInfo {
+	int64_t fatherID;
+	int64_t volumeID;
+	wxString name;
+};
+
+// rebuilds the full physical path of a folder from the loaded folder data
+static wxString GetPhysicalPath( int64_t pathID, const std::map<int64_t, FolderInfo>& folders,
+	const std::map<int64_t, wxString>& volumePaths, std::map<int64_t, wxString>& cache ) {
+	std::map<int64_t, wxString>::const_iterator cached = cache.find( pathID );
+	if( cached != cache.end() )
+		return cached->second;
+
+	std::vector<wxString> names;
+	int64_t volumeID = 0;
+	int64_t current = pathID;
+	while( current > 0 ) {
+		std::map<int64_t, FolderInfo>::const_iterator folder = folders.find( current );
+		if( folder == folders.end() )
+			break;
+		names.push_back( folder->second.name );
+		volumeID = folder->second.volumeID;
+		current = folder->second.fatherID;
+	}
+
+	wxString fullPath;
+	std::map<int64_t, wxString>::const_iterator volume = volumePaths.find( volumeID );
+	if( volume != volumePaths.end() )
+		fullPath = volume->second;
+	for( size_t i = names.size(); i > 0; i-- )
+		fullPath = JoinPath( fullPath, names[i - 1] );
+
+	cache[pathID] = fullPath;
+	return fullPath;
+}
+
+// true if path is folder itself or is inside it (an empty folder: everything)
+static bool PathIsInside( const wxString& path, const wxString& folder ) {
+	if( folder.empty() )
+		return true;
+	if( path == folder )
+		return true;
+	wxString prefix = folder;
+	if( !prefix.EndsWith( wxFileName::GetPathSeparator() ) )
+		prefix += wxFileName::GetPathSeparator();
+	return path.StartsWith( prefix );
+}
+
 
 /*!
  * Constructor for CVvvApp
@@ -352,6 +407,8 @@ bool CVvvApp::OnInit()
 	m_CliCommand = cliNoCommand;
 	m_CliVolumeName = wxEmptyString;
 	m_CliVolumePath = wxEmptyString;
+	m_CliSearchText = wxEmptyString;
+	m_CliSearchMode = wxEmptyString;
 	m_CliNoAudio = false;
 	m_CliRecursive = false;
 	m_CliFolders = false;
@@ -364,6 +421,10 @@ bool CVvvApp::OnInit()
 	AttachToParentConsole();
 #endif
 
+	// command line errors go to stderr: the default GUI message output would
+	// open a message box that a script can neither see nor close
+	wxMessageOutput::Set( new wxMessageOutputStderr() );
+
 	wxCmdLineParser cmdParser( g_cmdLineDesc, argc, argv );
 	cmdParser.AddUsageText( _(
 		"\nCommands (without a command the program starts with the graphical interface):\n"
@@ -372,7 +433,9 @@ bool CVvvApp::OnInit()
 		"  catalog <catalog> <volume path> [--name <volume name>]\n"
 		"          adds a new volume to the catalog\n"
 		"  list    <catalog> [volume name] [path]\n"
-		"          lists the volumes, or the content of a volume folder\n" ) );
+		"          lists the volumes, or the content of a volume folder\n"
+		"  search  <catalog> <text> [--volume <volume name>] [--path <folder>] [--mode <mode>]\n"
+		"          searches the file names, with the same syntax as the GUI search box\n" ) );
 	int res;
 	{
 		wxLogNull log;
@@ -414,6 +477,10 @@ bool CVvvApp::OnInit()
 			}
 			else if( firstParam == wxT("list") ) {
 				m_CliCommand = cliList;
+				paramIndex = 1;
+			}
+			else if( firstParam == wxT("search") ) {
+				m_CliCommand = cliSearch;
 				paramIndex = 1;
 			}
 		}
@@ -469,6 +536,21 @@ bool CVvvApp::OnInit()
 						m_CliVolumePath = cmdParser.GetParam( paramIndex );
 					paramIndex++;
 					break;
+				case cliSearch:
+					// <search text>; the scope comes from --volume and --path
+					if( paramCount > paramIndex )
+						m_CliSearchText = cmdParser.GetParam( paramIndex );
+					paramIndex++;
+					{
+						wxString value;
+						if( cmdParser.Found( wxT("volume"), &value ) )
+							m_CliVolumeName = value;
+						if( cmdParser.Found( wxT("path"), &value ) )
+							m_CliVolumePath = value;
+						if( cmdParser.Found( wxT("mode"), &value ) )
+							m_CliSearchMode = value;
+					}
+					break;
 				default:
 					break;
 			}
@@ -481,8 +563,28 @@ bool CVvvApp::OnInit()
 			}
 
 			// command options that make no sense for this command
-			if( m_CliCommand == cliList && cmdParser.Found( wxT("no-audio") ) ) {
-				CUtils::MsgStderr( _("The --no-audio option is not valid with the list command") );
+			if( m_CliCommand != cliUpdateVolume && m_CliCommand != cliCatalogVolume && cmdParser.Found( wxT("no-audio") ) ) {
+				CUtils::MsgStderr( _("The --no-audio option is only valid with the update and catalog commands") );
+				CUtils::MsgStdout( cmdParser.GetUsageString() );
+				m_CliEarlyExitCode = 1;
+				return true;
+			}
+			if( m_CliCommand != cliSearch
+				&& ( cmdParser.Found( wxT("volume") ) || cmdParser.Found( wxT("path") ) || cmdParser.Found( wxT("mode") ) ) ) {
+				CUtils::MsgStderr( _("The --volume, --path and --mode options are only valid with the search command") );
+				CUtils::MsgStdout( cmdParser.GetUsageString() );
+				m_CliEarlyExitCode = 1;
+				return true;
+			}
+			if( m_CliCommand == cliSearch && m_CliVolumeName.empty() && !m_CliVolumePath.empty() ) {
+				CUtils::MsgStderr( _("The --path option requires the --volume option") );
+				CUtils::MsgStdout( cmdParser.GetUsageString() );
+				m_CliEarlyExitCode = 1;
+				return true;
+			}
+			if( !m_CliSearchMode.empty() && m_CliSearchMode != wxT("equal")
+				&& m_CliSearchMode != wxT("starts-with") && m_CliSearchMode != wxT("contains") ) {
+				CUtils::MsgStderr( _("The --mode option must be equal, starts-with or contains") );
 				CUtils::MsgStdout( cmdParser.GetUsageString() );
 				m_CliEarlyExitCode = 1;
 				return true;
@@ -506,6 +608,8 @@ bool CVvvApp::OnInit()
 				missing = missing || m_CliVolumeName.empty() || m_CliVolumePath.empty();
 			else if( m_CliCommand == cliCatalogVolume )
 				missing = missing || m_CliVolumePath.empty();
+			else if( m_CliCommand == cliSearch )
+				missing = missing || m_CliSearchText.empty();
 			if( missing ) {
 				CUtils::MsgStderr( _("Not enough parameters on the command line") );
 				CUtils::MsgStdout( cmdParser.GetUsageString() );
@@ -751,6 +855,8 @@ int CVvvApp::RunCliCommand() {
 			return CliCatalogVolume();
 		case cliList:
 			return CliList();
+		case cliSearch:
+			return CliSearch();
 		default:
 			return 1;
 	}
@@ -882,6 +988,94 @@ int CVvvApp::CliList() {
 			+ PadRight( row.name, nameWidth ) + wxT("  ")
 			+ PadRight( row.path, pathWidth ) + wxT("  ")
 			+ ( row.lastUpdate.empty() ? wxString( wxT("-") ) : row.lastUpdate ) );
+	}
+	return 0;
+}
+
+int CVvvApp::CliSearch() {
+	// the same search syntax as the GUI search box: words, +required,
+	// -excluded and "quoted sentences"
+	wxString searchText = m_CliSearchText;
+	searchText.MakeUpper();
+	CDecodeSearchString ds( searchText );
+	if( !ds.DecodeString() ) {
+		CUtils::MsgStderr( _("Incorrect search data") );
+		return 1;
+	}
+	// the same three modes as the GUI radio box, contains by default
+	FilenameSearchKind searchKind = fskContains;
+	if( m_CliSearchMode == wxT("equal") )
+		searchKind = fskIsEqual;
+	else if( m_CliSearchMode == wxT("starts-with") )
+		searchKind = fskStartsWith;
+	wxString wh = ds.CreateWhereClause( wxT("FILE_NAME"), searchKind );
+	if( wh.empty() ) {
+		// a text made only of spaces or quotes decodes to no condition
+		CUtils::MsgStderr( _("Please enter some search data") );
+		return 1;
+	}
+
+	// optional scope: a volume, or a folder inside it
+	int64_t volumeID = 0;
+	wxString folderPath;
+	if( !m_CliVolumeName.empty() ) {
+		CVolumes vol;
+		vol.VolumeName = m_CliVolumeName;
+		volumeID = vol.GetIDFromName();
+		if( volumeID < 0 ) {
+			CUtils::MsgStderr( _("Volume name not found") );
+			return 2;
+		}
+		CVolumes volume( volumeID );
+		folderPath = volume.PhysicalPath;
+	}
+	if( !m_CliVolumePath.empty() ) {
+		// the same path argument as the list command
+		const int64_t folderID = FindFolderID( volumeID, folderPath, m_CliVolumePath, folderPath );
+		if( folderID < 0 ) {
+			CUtils::MsgStderr( _("The path was not found in the volume") );
+			return 2;
+		}
+	}
+
+	// the folder data used to rebuild the physical path of each result
+	std::map<int64_t, FolderInfo> folders;
+	{
+		CPaths path;
+		path.DBStartMultiRowQuery( wxT("SELECT * FROM PATHS"), true );
+		while( !path.IsEOF() ) {
+			FolderInfo info;
+			info.fatherID = path.FatherID.IsNull() ? 0 : (int64_t) path.FatherID;
+			info.volumeID = path.VolumeID.IsNull() ? 0 : (int64_t) path.VolumeID;
+			info.name = path.PathName;
+			folders[(int64_t) path.PathID] = info;
+			path.DBNextRow();
+		}
+	}
+	std::map<int64_t, wxString> volumePaths;
+	{
+		CVolumes vol;
+		vol.DBStartQueryListVolumes();
+		while( !vol.IsEOF() ) {
+			volumePaths[(int64_t) vol.VolumeID] = vol.PhysicalPath;
+			vol.DBNextRow();
+		}
+	}
+	std::map<int64_t, wxString> pathCache;
+
+	CFiles files;
+	CNullableLong volumeFilter;
+	if( volumeID > 0 )
+		volumeFilter = CNullableLong( volumeID );
+	files.DBStartSearchVolumeFilesSQL( volumeFilter, wh );
+	while( !files.IsEOF() ) {
+		// skip the folder rows and the virtual folders created by the user
+		if( !files.PathID.IsNull() && !files.IsFolder() ) {
+			const wxString filePath = GetPhysicalPath( (int64_t) files.PathID, folders, volumePaths, pathCache );
+			if( PathIsInside( filePath, folderPath ) )
+				CUtils::MsgStdout( JoinPath( filePath, files.FileName ) );
+		}
+		files.DBNextRow();
 	}
 	return 0;
 }
