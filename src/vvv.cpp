@@ -69,6 +69,8 @@
 #include <vector>
 #include <utility>
 #include <map>
+#include <string>
+#include <iostream>
 
 #include "vvv.h"
 #include "catalog_volume_functions.h"
@@ -84,6 +86,9 @@
 #include "wx/msw/wrapwin.h"
 #include "windows_specific.h"
 #include <stdio.h>
+#include <io.h>
+#else
+#include <unistd.h>
 #endif
 
 ////@begin XPM images
@@ -323,7 +328,10 @@ static wxString GetPhysicalPath( int64_t pathID, const std::map<int64_t, FolderI
 		std::map<int64_t, FolderInfo>::const_iterator folder = folders.find( current );
 		if( folder == folders.end() )
 			break;
-		names.push_back( folder->second.name );
+		// the root row is the volume itself: its name is already the last
+		// part of the volume's physical path (the GUI path logic agrees)
+		if( folder->second.fatherID != 0 )
+			names.push_back( folder->second.name );
 		volumeID = folder->second.volumeID;
 		current = folder->second.fatherID;
 	}
@@ -524,7 +532,9 @@ bool CVvvApp::OnInit()
 		"  compact <catalog>\n"
 		"          rebuilds the catalog, removing unused space\n"
 		"  convert <catalog>\n"
-		"          converts a VVV 1.5 catalog to the current format\n" ) );
+		"          converts a VVV 1.5 catalog to the current format\n"
+		"  shell   <catalog>\n"
+		"          runs commands interactively, one per line\n" ) );
 	int res;
 	{
 		wxLogNull log;
@@ -550,60 +560,10 @@ bool CVvvApp::OnInit()
 		// the first parameter is either a command or the catalog to open in the GUI
 		const size_t paramCount = cmdParser.GetParamCount();
 		size_t paramIndex = 0;
-		m_CliNoAudio = cmdParser.Found( wxT("no-audio") );
-		m_CliRecursive = cmdParser.Found( wxT("recursive") );
-		m_CliFolders = cmdParser.Found( wxT("folders") );
-		m_CliNoFiles = cmdParser.Found( wxT("no-files") );
 		if( paramCount > 0 ) {
-			const wxString firstParam = cmdParser.GetParam( 0 );
-			if( firstParam == wxT("update") ) {
-				m_CliCommand = cliUpdateVolume;
+			m_CliCommand = CommandFromName( cmdParser.GetParam( 0 ) );
+			if( m_CliCommand != cliNoCommand )
 				paramIndex = 1;
-			}
-			else if( firstParam == wxT("catalog") ) {
-				m_CliCommand = cliCatalogVolume;
-				paramIndex = 1;
-			}
-			else if( firstParam == wxT("remove") ) {
-				m_CliCommand = cliRemoveVolume;
-				paramIndex = 1;
-			}
-			else if( firstParam == wxT("rename") ) {
-				m_CliCommand = cliRenameVolume;
-				paramIndex = 1;
-			}
-			else if( firstParam == wxT("info") ) {
-				m_CliCommand = cliInfo;
-				paramIndex = 1;
-			}
-			else if( firstParam == wxT("list") ) {
-				m_CliCommand = cliList;
-				paramIndex = 1;
-			}
-			else if( firstParam == wxT("search") ) {
-				m_CliCommand = cliSearch;
-				paramIndex = 1;
-			}
-			else if( firstParam == wxT("export") ) {
-				m_CliCommand = cliExport;
-				paramIndex = 1;
-			}
-			else if( firstParam == wxT("backup") ) {
-				m_CliCommand = cliBackup;
-				paramIndex = 1;
-			}
-			else if( firstParam == wxT("restore") ) {
-				m_CliCommand = cliRestore;
-				paramIndex = 1;
-			}
-			else if( firstParam == wxT("compact") ) {
-				m_CliCommand = cliCompact;
-				paramIndex = 1;
-			}
-			else if( firstParam == wxT("convert") ) {
-				m_CliCommand = cliConvert;
-				paramIndex = 1;
-			}
 		}
 
 		if( m_CliCommand == cliNoCommand ) {
@@ -631,179 +591,14 @@ bool CVvvApp::OnInit()
 				paramIndex++;
 			}
 
-			switch( m_CliCommand ) {
-				case cliUpdateVolume:
-					// <volume name> <volume path>
-					if( paramCount > paramIndex )
-						m_CliVolumeName = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					if( paramCount > paramIndex )
-						m_CliVolumePath = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					break;
-				case cliCatalogVolume:
-					// <volume path>; the name is optional and comes from --name
-					if( paramCount > paramIndex )
-						m_CliVolumePath = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					{
-						wxString volumeName;
-						if( cmdParser.Found( wxT("name"), &volumeName ) )
-							m_CliVolumeName = volumeName;
-					}
-					break;
-				case cliRemoveVolume:
-				case cliInfo:
-					// <volume name> (optional for info)
-					if( paramCount > paramIndex )
-						m_CliVolumeName = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					break;
-				case cliRenameVolume:
-					// <old volume name> <new volume name>
-					if( paramCount > paramIndex )
-						m_CliVolumeName = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					if( paramCount > paramIndex )
-						m_CliNewName = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					break;
-				case cliList:
-				case cliExport:
-					// optional volume name and folder path inside it
-					if( paramCount > paramIndex )
-						m_CliVolumeName = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					if( paramCount > paramIndex )
-						m_CliVolumePath = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					if( m_CliCommand == cliExport ) {
-						wxString value;
-						if( cmdParser.Found( wxT("output"), &value ) )
-							m_CliOutputFile = value;
-						if( cmdParser.Found( wxT("separator"), &value ) )
-							m_CliSeparator = value;
-						m_CliNoHeaders = cmdParser.Found( wxT("no-headers") );
-					}
-					break;
-				case cliSearch:
-					// <search text>; the scope comes from --volume and --path
-					if( paramCount > paramIndex )
-						m_CliSearchText = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					{
-						wxString value;
-						if( cmdParser.Found( wxT("volume"), &value ) )
-							m_CliVolumeName = value;
-						if( cmdParser.Found( wxT("path"), &value ) )
-							m_CliVolumePath = value;
-						if( cmdParser.Found( wxT("mode"), &value ) )
-							m_CliSearchMode = value;
-					}
-					break;
-				case cliBackup:
-					// <backup file>
-					if( paramCount > paramIndex )
-						m_CliBackupFile = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					break;
-				case cliRestore:
-					// <backup file> <catalog to create>
-					if( paramCount > paramIndex )
-						m_CliBackupFile = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					if( paramCount > paramIndex )
-						m_CliTargetFile = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					break;
-				case cliConvert:
-					// <catalog to convert in place>
-					if( paramCount > paramIndex )
-						m_CliTargetFile = cmdParser.GetParam( paramIndex );
-					paramIndex++;
-					break;
-				default:
-					break;
-			}
-
-			if( paramCount > paramIndex ) {
-				CUtils::MsgStderr( _("Too many parameters on the command line") );
+			wxString paramError = ReadCommandParameters( cmdParser, paramIndex );
+			if( !paramError.empty() ) {
+				CUtils::MsgStderr( paramError );
 				CUtils::MsgStdout( cmdParser.GetUsageString() );
 				m_CliEarlyExitCode = 1;
 				return true;
 			}
 
-			// command options that make no sense for this command
-			if( m_CliCommand != cliUpdateVolume && m_CliCommand != cliCatalogVolume && cmdParser.Found( wxT("no-audio") ) ) {
-				CUtils::MsgStderr( _("The --no-audio option is only valid with the update and catalog commands") );
-				CUtils::MsgStdout( cmdParser.GetUsageString() );
-				m_CliEarlyExitCode = 1;
-				return true;
-			}
-			if( m_CliCommand != cliSearch
-				&& ( cmdParser.Found( wxT("volume") ) || cmdParser.Found( wxT("path") ) || cmdParser.Found( wxT("mode") ) ) ) {
-				CUtils::MsgStderr( _("The --volume, --path and --mode options are only valid with the search command") );
-				CUtils::MsgStdout( cmdParser.GetUsageString() );
-				m_CliEarlyExitCode = 1;
-				return true;
-			}
-			if( m_CliCommand != cliExport
-				&& ( cmdParser.Found( wxT("output") ) || cmdParser.Found( wxT("separator") ) || cmdParser.Found( wxT("no-headers") ) ) ) {
-				CUtils::MsgStderr( _("The --output, --separator and --no-headers options are only valid with the export command") );
-				CUtils::MsgStdout( cmdParser.GetUsageString() );
-				m_CliEarlyExitCode = 1;
-				return true;
-			}
-			if( m_CliCommand == cliSearch && m_CliVolumeName.empty() && !m_CliVolumePath.empty() ) {
-				CUtils::MsgStderr( _("The --path option requires the --volume option") );
-				CUtils::MsgStdout( cmdParser.GetUsageString() );
-				m_CliEarlyExitCode = 1;
-				return true;
-			}
-			if( !m_CliSearchMode.empty() && m_CliSearchMode != wxT("equal")
-				&& m_CliSearchMode != wxT("starts-with") && m_CliSearchMode != wxT("contains") ) {
-				CUtils::MsgStderr( _("The --mode option must be equal, starts-with or contains") );
-				CUtils::MsgStdout( cmdParser.GetUsageString() );
-				m_CliEarlyExitCode = 1;
-				return true;
-			}
-			if( m_CliCommand != cliCatalogVolume && cmdParser.Found( wxT("name") ) ) {
-				CUtils::MsgStderr( _("The --name option is only valid with the catalog command") );
-				CUtils::MsgStdout( cmdParser.GetUsageString() );
-				m_CliEarlyExitCode = 1;
-				return true;
-			}
-			if( ( m_CliCommand != cliList || m_CliVolumeName.empty() )
-				&& ( cmdParser.Found( wxT("recursive") ) || cmdParser.Found( wxT("folders") ) || cmdParser.Found( wxT("no-files") ) ) ) {
-				CUtils::MsgStderr( _("The --recursive, --folders and --no-files options are only valid when listing a volume") );
-				CUtils::MsgStdout( cmdParser.GetUsageString() );
-				m_CliEarlyExitCode = 1;
-				return true;
-			}
-
-			bool missing = m_CatalogName.empty();
-			if( m_CliCommand == cliRestore )
-				missing = m_CliBackupFile.empty() || m_CliTargetFile.empty();
-			else if( m_CliCommand == cliConvert )
-				missing = m_CliTargetFile.empty();
-			else if( m_CliCommand == cliUpdateVolume )
-				missing = missing || m_CliVolumeName.empty() || m_CliVolumePath.empty();
-			else if( m_CliCommand == cliCatalogVolume )
-				missing = missing || m_CliVolumePath.empty();
-			else if( m_CliCommand == cliRemoveVolume )
-				missing = missing || m_CliVolumeName.empty();
-			else if( m_CliCommand == cliRenameVolume )
-				missing = missing || m_CliVolumeName.empty() || m_CliNewName.empty();
-			else if( m_CliCommand == cliSearch )
-				missing = missing || m_CliSearchText.empty();
-			else if( m_CliCommand == cliBackup )
-				missing = missing || m_CliBackupFile.empty();
-			if( missing ) {
-				CUtils::MsgStderr( _("Not enough parameters on the command line") );
-				CUtils::MsgStdout( cmdParser.GetUsageString() );
-				m_CliEarlyExitCode = 1;
-				return true;
-			}
 
 			// no GUI is shown in this mode: send log messages to stderr
 			// instead of a message box, so scripts can see what went wrong
@@ -1042,6 +837,23 @@ bool CVvvApp::OnExceptionInMainLoop() {
 }
 
 
+CVvvApp::CliCommand CVvvApp::CommandFromName( const wxString& name ) {
+	if( name == wxT("update") ) return cliUpdateVolume;
+	if( name == wxT("catalog") ) return cliCatalogVolume;
+	if( name == wxT("remove") ) return cliRemoveVolume;
+	if( name == wxT("rename") ) return cliRenameVolume;
+	if( name == wxT("info") ) return cliInfo;
+	if( name == wxT("list") ) return cliList;
+	if( name == wxT("search") ) return cliSearch;
+	if( name == wxT("export") ) return cliExport;
+	if( name == wxT("backup") ) return cliBackup;
+	if( name == wxT("restore") ) return cliRestore;
+	if( name == wxT("compact") ) return cliCompact;
+	if( name == wxT("convert") ) return cliConvert;
+	if( name == wxT("shell") ) return cliShell;
+	return cliNoCommand;
+}
+
 int CVvvApp::RunCliCommand() {
 	if( m_CliCommand == cliRestore ) {
 		// restore creates the catalog: no database is open
@@ -1076,6 +888,8 @@ int CVvvApp::RunCliCommand() {
 			return CliBackup();
 		case cliCompact:
 			return CliCompact();
+		case cliShell:
+			return CliShell();
 		default:
 			return 1;
 	}
@@ -1149,6 +963,302 @@ bool CVvvApp::OpenCatalogHeadless( const wxString& catalogName ) {
 				CUtils::MsgStderr( _("The catalog could not be marked read-only: ") + CUtils::std2wx( e.what() ) + _("\nIt is opened read-write, so changes may be written to the file while it is used.") );
 			}
 		}
+	}
+	return true;
+}
+
+// reads the parameters of m_CliCommand from cmdParser, starting at
+// paramIndex (right after the catalog); returns an error message or an
+// empty string
+wxString CVvvApp::ReadCommandParameters( wxCmdLineParser& cmdParser, size_t paramIndex ) {
+	const size_t paramCount = cmdParser.GetParamCount();
+	m_CliNoAudio = cmdParser.Found( wxT("no-audio") );
+	m_CliRecursive = cmdParser.Found( wxT("recursive") );
+	m_CliFolders = cmdParser.Found( wxT("folders") );
+	m_CliNoFiles = cmdParser.Found( wxT("no-files") );
+	switch( m_CliCommand ) {
+		case cliUpdateVolume:
+			// <volume name> <volume path>
+			if( paramCount > paramIndex )
+				m_CliVolumeName = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			if( paramCount > paramIndex )
+				m_CliVolumePath = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			break;
+		case cliCatalogVolume:
+			// <volume path>; the name is optional and comes from --name
+			if( paramCount > paramIndex )
+				m_CliVolumePath = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			{
+				wxString volumeName;
+				if( cmdParser.Found( wxT("name"), &volumeName ) )
+					m_CliVolumeName = volumeName;
+			}
+			break;
+		case cliRemoveVolume:
+		case cliInfo:
+			// <volume name> (optional for info)
+			if( paramCount > paramIndex )
+				m_CliVolumeName = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			break;
+		case cliRenameVolume:
+			// <old volume name> <new volume name>
+			if( paramCount > paramIndex )
+				m_CliVolumeName = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			if( paramCount > paramIndex )
+				m_CliNewName = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			break;
+		case cliList:
+		case cliExport:
+			// optional volume name and folder path inside it
+			if( paramCount > paramIndex )
+				m_CliVolumeName = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			if( paramCount > paramIndex )
+				m_CliVolumePath = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			if( m_CliCommand == cliExport ) {
+				wxString value;
+				if( cmdParser.Found( wxT("output"), &value ) )
+					m_CliOutputFile = value;
+				if( cmdParser.Found( wxT("separator"), &value ) )
+					m_CliSeparator = value;
+				m_CliNoHeaders = cmdParser.Found( wxT("no-headers") );
+			}
+			break;
+		case cliSearch:
+			// <search text>; the scope comes from --volume and --path
+			if( paramCount > paramIndex )
+				m_CliSearchText = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			{
+				wxString value;
+				if( cmdParser.Found( wxT("volume"), &value ) )
+					m_CliVolumeName = value;
+				if( cmdParser.Found( wxT("path"), &value ) )
+					m_CliVolumePath = value;
+				if( cmdParser.Found( wxT("mode"), &value ) )
+					m_CliSearchMode = value;
+			}
+			break;
+		case cliBackup:
+			// <backup file>
+			if( paramCount > paramIndex )
+				m_CliBackupFile = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			break;
+		case cliRestore:
+			// <backup file> <catalog to create>
+			if( paramCount > paramIndex )
+				m_CliBackupFile = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			if( paramCount > paramIndex )
+				m_CliTargetFile = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			break;
+		case cliConvert:
+			// <catalog to convert in place>
+			if( paramCount > paramIndex )
+				m_CliTargetFile = cmdParser.GetParam( paramIndex );
+			paramIndex++;
+			break;
+		default:
+			break;
+	}
+
+	if( paramCount > paramIndex ) {
+		return _("Too many parameters on the command line");
+	}
+
+	// command options that make no sense for this command
+	if( m_CliCommand != cliUpdateVolume && m_CliCommand != cliCatalogVolume && cmdParser.Found( wxT("no-audio") ) ) {
+		return _("The --no-audio option is only valid with the update and catalog commands");
+	}
+	if( m_CliCommand != cliSearch
+		&& ( cmdParser.Found( wxT("volume") ) || cmdParser.Found( wxT("path") ) || cmdParser.Found( wxT("mode") ) ) ) {
+		return _("The --volume, --path and --mode options are only valid with the search command");
+	}
+	if( m_CliCommand != cliExport
+		&& ( cmdParser.Found( wxT("output") ) || cmdParser.Found( wxT("separator") ) || cmdParser.Found( wxT("no-headers") ) ) ) {
+		return _("The --output, --separator and --no-headers options are only valid with the export command");
+	}
+	if( m_CliCommand == cliSearch && m_CliVolumeName.empty() && !m_CliVolumePath.empty() ) {
+		return _("The --path option requires the --volume option");
+	}
+	if( !m_CliSearchMode.empty() && m_CliSearchMode != wxT("equal")
+		&& m_CliSearchMode != wxT("starts-with") && m_CliSearchMode != wxT("contains") ) {
+		return _("The --mode option must be equal, starts-with or contains");
+	}
+	if( m_CliCommand != cliCatalogVolume && cmdParser.Found( wxT("name") ) ) {
+		return _("The --name option is only valid with the catalog command");
+	}
+	if( ( m_CliCommand != cliList || m_CliVolumeName.empty() )
+		&& ( cmdParser.Found( wxT("recursive") ) || cmdParser.Found( wxT("folders") ) || cmdParser.Found( wxT("no-files") ) ) ) {
+		return _("The --recursive, --folders and --no-files options are only valid when listing a volume");
+	}
+
+	bool missing = m_CatalogName.empty();
+	if( m_CliCommand == cliRestore )
+		missing = m_CliBackupFile.empty() || m_CliTargetFile.empty();
+	else if( m_CliCommand == cliConvert )
+		missing = m_CliTargetFile.empty();
+	else if( m_CliCommand == cliUpdateVolume )
+		missing = missing || m_CliVolumeName.empty() || m_CliVolumePath.empty();
+	else if( m_CliCommand == cliCatalogVolume )
+		missing = missing || m_CliVolumePath.empty();
+	else if( m_CliCommand == cliRemoveVolume )
+		missing = missing || m_CliVolumeName.empty();
+	else if( m_CliCommand == cliRenameVolume )
+		missing = missing || m_CliVolumeName.empty() || m_CliNewName.empty();
+	else if( m_CliCommand == cliSearch )
+		missing = missing || m_CliSearchText.empty();
+	else if( m_CliCommand == cliBackup )
+		missing = missing || m_CliBackupFile.empty();
+	if( missing ) {
+		return _("Not enough parameters on the command line");
+	}
+	return wxEmptyString;
+}
+
+// true when the standard input is a console (not a file or a pipe)
+static bool StdinIsTerminal() {
+#ifdef __WXMSW__
+	return _isatty( _fileno( stdin ) ) != 0;
+#else
+	return isatty( fileno( stdin ) ) != 0;
+#endif
+}
+
+// the commands available in the shell: the normal commands without the
+// catalog, which is already open
+static wxString ShellUsageText() {
+	return _( "Commands (the catalog is already open):\n"
+		"  update  <volume name> <volume path>\n"
+		"  catalog <volume path> [--name <volume name>]\n"
+		"  remove  <volume name>\n"
+		"  rename  <old volume name> <new volume name>\n"
+		"  info    [volume name]\n"
+		"  list    [volume name] [path] [-r] [--folders] [--no-files]\n"
+		"  search  <text> [--volume <volume name>] [--path <folder>] [--mode <mode>]\n"
+		"  export  [volume name] [path]\n"
+		"  backup  <backup file>\n"
+		"  compact\n"
+		"  exit or quit leaves the shell, -h shows this help" );
+}
+
+int CVvvApp::CliShell() {
+	// the catalog stays open: each line runs a command against it
+	const bool interactive = StdinIsTerminal();
+	const wxString catalogName = m_CatalogName;
+	if( interactive )
+		CUtils::MsgStdout( wxString::Format( _("Interactive mode for %s: type exit to leave, -h for the commands."), catalogName ) );
+	while( true ) {
+		if( interactive ) {
+			std::cout << "vvv> ";
+			std::cout.flush();
+		}
+		std::string line;
+		if( !std::getline( std::cin, line ) )
+			break;	// end of input (ctrl-Z on Windows, ctrl-D elsewhere)
+		wxString cmdLine = CUtils::std2wx( line );
+		cmdLine.Trim();
+		cmdLine.Trim( false );
+		if( cmdLine.empty() )
+			continue;
+		if( cmdLine == wxT("exit") || cmdLine == wxT("quit") )
+			break;
+		if( !RunShellLine( catalogName, cmdLine ) )
+			break;
+	}
+	return 0;
+}
+
+bool CVvvApp::RunShellLine( const wxString& catalogName, const wxString& cmdLine ) {
+	wxArrayString tokens = wxCmdLineParser::ConvertStringToArgs( cmdLine );
+	if( tokens.empty() )
+		return true;
+
+	// parse the line like the command line with the catalog already open:
+	// insert the catalog name after the command, so the normal parser and
+	// parameter mapping apply unchanged. argv[0] is the program name, which
+	// the parser skips.
+	wxArrayString fullArgs;
+	fullArgs.push_back( wxT("vvv") );
+	fullArgs.push_back( tokens[0] );
+	fullArgs.push_back( catalogName );
+	for( size_t i = 1; i < tokens.size(); i++ )
+		fullArgs.push_back( tokens[i] );
+
+	std::vector<std::string> storage;
+	for( size_t i = 0; i < fullArgs.size(); i++ )
+		storage.push_back( CUtils::wx2std( fullArgs[i] ) );
+	std::vector<char*> argv;
+	for( size_t i = 0; i < storage.size(); i++ )
+		argv.push_back( const_cast<char*>( storage[i].c_str() ) );
+
+	// reset the values read by the previous line
+	m_CliCommand = cliNoCommand;
+	m_CatalogName = catalogName;
+	m_CliVolumeName = wxEmptyString;
+	m_CliNewName = wxEmptyString;
+	m_CliVolumePath = wxEmptyString;
+	m_CliSearchText = wxEmptyString;
+	m_CliSearchMode = wxEmptyString;
+	m_CliOutputFile = wxEmptyString;
+	m_CliSeparator = wxEmptyString;
+	m_CliNoHeaders = false;
+	m_CliBackupFile = wxEmptyString;
+	m_CliTargetFile = wxEmptyString;
+	m_CliNoAudio = false;
+	m_CliRecursive = false;
+	m_CliFolders = false;
+	m_CliNoFiles = false;
+
+	wxCmdLineParser cmdParser( g_cmdLineDesc, (int) argv.size(), argv.data() );
+	int res;
+	{
+		wxLogNull log;
+		res = cmdParser.Parse( false );
+	}
+	if( res == -1 || cmdParser.Found( wxT("help") ) ) {
+		CUtils::MsgStdout( ShellUsageText() );
+		return true;
+	}
+	if( res > 0 ) {
+		CUtils::MsgStdout( ShellUsageText() );
+		return true;
+	}
+	if( cmdParser.Found( wxT("version") ) ) {
+		CUtils::MsgStdout( CUtils::GetApplicationName() + wxT(" ") + CUtils::GetApplicationVersion() );
+		return true;
+	}
+
+	// the first parameter is the command
+	m_CliCommand = CommandFromName( cmdParser.GetParam( 0 ) );
+	if( m_CliCommand == cliNoCommand ) {
+		CUtils::MsgStderr( _("Unknown command: ") + cmdParser.GetParam( 0 ) );
+		return true;
+	}
+	if( m_CliCommand == cliShell || m_CliCommand == cliRestore || m_CliCommand == cliConvert ) {
+		CUtils::MsgStderr( _("This command is not available in the shell: ") + cmdParser.GetParam( 0 ) );
+		return true;
+	}
+
+	wxString paramError = ReadCommandParameters( cmdParser, 2 );
+	if( !paramError.empty() ) {
+		CUtils::MsgStderr( paramError );
+		return true;
+	}
+
+	RunCliCommand();
+	if( m_CliCommand == cliCompact ) {
+		// compaction closes the catalog: the shell cannot continue
+		return false;
 	}
 	return true;
 }

@@ -59,6 +59,8 @@
 ////@begin forward declarations
 ////@end forward declarations
 
+class wxCmdLineParser;
+
 /*!
  * Control identifiers
  */
@@ -143,9 +145,12 @@ private:
 		cliBackup,
 		cliRestore,
 		cliCompact,
-		cliConvert
+		cliConvert,
+		cliShell
 	};
 
+	// maps a command word to the command, cliNoCommand if it is not a command
+	static CliCommand CommandFromName( const wxString& name );
 	// runs the command given on the command line, returns the exit code
 	int RunCliCommand();
 	// opens a catalog without creating the main window (command line
@@ -164,6 +169,13 @@ private:
 	int CliRestore();
 	int CliCompact();
 	int CliConvert();
+	int CliShell();
+	// runs one line typed in the shell, returns false when the shell must end
+	bool RunShellLine( const wxString& catalogName, const wxString& cmdLine );
+	// reads the parameters of m_CliCommand from cmdParser, starting at
+	// paramIndex (right after the catalog); returns an error message or an
+	// empty string
+	wxString ReadCommandParameters( wxCmdLineParser& cmdParser, size_t paramIndex );
 	// prints the result line of a catalog/update scan
 	static void PrintScanCounts( const wxString& title, long added, long updated, long deleted, long deletedFolders, long unchanged );
 
