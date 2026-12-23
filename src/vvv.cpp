@@ -861,6 +861,17 @@ bool CVvvApp::OnInit()
 		wxConfigBase::Get()->Read( wxT("/Settings/Appearance"), &appearance, 0 );
 	CUtils::ApplyAppearance( (int) appearance );
 
+	if( m_CliCommand != cliNoCommand ) {
+		// command line commands need the database only, not the main window:
+		// open the catalog directly so they can run without a GUI
+		if( !m_CatalogName.empty() ) {
+			m_ConnectionData.LoadFromConfig();
+			if( !OpenCatalogHeadless( m_CatalogName ) )
+				m_CliEarlyExitCode = 2;
+		}
+		return true;
+	}
+
 	try {
         mainWindow = new CMainFrame( NULL, CMainFrame::ID_MAIN_FRAME );
 	}
@@ -1023,6 +1034,78 @@ int CVvvApp::RunCliCommand() {
 		default:
 			return 1;
 	}
+}
+
+bool CVvvApp::OpenCatalogHeadless( const wxString& catalogName ) {
+	wxString serverName, userName, password;
+	m_ConnectionData.GetConnectionData( serverName, userName, password );
+
+	CBaseDB::CreateFirebirdDatabase( serverName, catalogName, userName, password );
+	try {
+		CBaseDB::GetDatabase()->Connect();
+	}
+	catch( CDataErrorException& e ) {
+		switch( e.GetErrorCause() ) {
+			case CDataErrorException::ecDatabaseNotFound:
+				if( !m_ConnectionData.connectToServer && wxFileName::FileExists( catalogName ) )
+					CUtils::MsgStderr( _("The catalog could not be opened: ") + catalogName + _(". It may be in use by another program, for example another copy of VVV.") );
+				else
+					CUtils::MsgStderr( _("Catalog not found: ") + catalogName );
+				break;
+			case CDataErrorException::ecWrongUsernameOrPassword:
+				CUtils::MsgStderr( _("Incorrect username or password for the following database: ") + catalogName );
+				break;
+			case CDataErrorException::ecCatalogInUse:
+				CUtils::MsgStderr( _("The catalog could not be opened: ") + catalogName + _(". It may be in use by another program, for example another copy of VVV.") );
+				break;
+			case CDataErrorException::ecWrongODS:
+				CUtils::MsgStderr( _("This catalog has been created with VVV 1.5 or older and must be converted before this version can open it: ") + catalogName + _("\nUse the convert command to convert it.") );
+				break;
+			case CDataErrorException::ecServerNotFound:
+				if( m_ConnectionData.connectToServer )
+					CUtils::MsgStderr( _("Unable to connect to the following server: ") + serverName );
+				else
+					CUtils::MsgStderr( _("Unable to open the catalog. Please note that you are not connected to a database server so you cannot open a catalog located on another computer in the network.") );
+				break;
+			default:
+				throw;
+		}
+		CBaseDB::DeleteFirebirdDatabase();
+		return false;
+	}
+
+	// upgrade the catalog structure if needed (same as CMainFrame::OpenDatabase)
+	const int dbVersion = CBaseDB::GetDatabase()->GetDatabaseVersion();
+	if( dbVersion < CUtils::GetExpectedDatabaseVersion() ) {
+		if( dbVersion < CUtils::GetFirstUnicodeDatabaseVersion() ) {
+			CUtils::MsgStderr( _("This catalog has been created with an older version of VVV and must be converted before this version can open it: ") + catalogName + _("\nOpen it with the graphical interface to convert it.") );
+			CBaseDB::GetDatabase()->Disconnect();
+			CBaseDB::DeleteFirebirdDatabase();
+			return false;
+		}
+		if( !wxFileExists( CUtils::GetStructUpdateDbName() ) ) {
+			CUtils::MsgStderr( _("This catalog needs to be upgraded, but the file containing the upgrades list is missing: ") + CUtils::GetStructUpdateDbName() );
+			CBaseDB::GetDatabase()->Disconnect();
+			CBaseDB::DeleteFirebirdDatabase();
+			return false;
+		}
+		CBaseDB::GetDatabase()->UpgradeDatabase( dbVersion );
+	}
+
+	// catalogs are stored flagged read-only: opening one to read it does not
+	// change the file (see CMainFrame::OpenDatabase for the details)
+	if( !m_ConnectionData.connectToServer ) {
+		CBaseDB* opened = CBaseDB::GetDatabase();
+		if( opened != NULL && !opened->IsReadOnly() ) {
+			try {
+				opened->SetReadOnly( true );
+			}
+			catch( CDataErrorException& e ) {
+				CUtils::MsgStderr( _("The catalog could not be marked read-only: ") + CUtils::std2wx( e.what() ) + _("\nIt is opened read-write, so changes may be written to the file while it is used.") );
+			}
+		}
+	}
+	return true;
 }
 
 int CVvvApp::CliUpdateVolume() {
@@ -1325,7 +1408,7 @@ int CVvvApp::CliBackup() {
 	}
 
 	wxString serverName, userName, password;
-	mainWindow->DBConnectionData.GetConnectionData( serverName, userName, password );
+	m_ConnectionData.GetConnectionData( serverName, userName, password );
 	CBaseDB::BackupFirebirdDatabase( serverName, userName, password, m_CliBackupFile, CBaseDB::GetDatabase()->GetDatabaseName() );
 	CUtils::MsgStdout( _("Backup completed: ") + m_CliBackupFile );
 	return 0;
@@ -1421,7 +1504,7 @@ int CVvvApp::CliCompact() {
 			throw wxString( _("Unable to create the temporary folder: ") + workDir );
 
 		wxString serverName, userName, password;
-		mainWindow->DBConnectionData.GetConnectionData( serverName, userName, password );
+		m_ConnectionData.GetConnectionData( serverName, userName, password );
 		const wxString backupFile = workDir + sep + wxT("compact.fbk");
 		const wxString tempFile = workDir + sep + baseName + wxT("-compact.vvv");
 

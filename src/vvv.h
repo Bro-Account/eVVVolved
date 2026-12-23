@@ -145,6 +145,9 @@ private:
 
 	// runs the command given on the command line, returns the exit code
 	int RunCliCommand();
+	// opens a catalog without creating the main window (command line
+	// commands need the database only), returns false on failure
+	bool OpenCatalogHeadless( const wxString& catalogName );
 	// the single commands, each returns the exit code
 	int CliUpdateVolume();
 	int CliCatalogVolume();
@@ -184,6 +187,8 @@ private:
 	bool m_CliNoHeaders;
 	wxString m_CliBackupFile;
 	wxString m_CliTargetFile;
+	// the database connection settings, used when no main window is created
+	CMainFrame::CDBConnectionData m_ConnectionData;
 	bool m_CliNoAudio;
 	bool m_CliRecursive;
 	bool m_CliFolders;

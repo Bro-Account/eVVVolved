@@ -442,10 +442,14 @@ public:
 
 	// struct to hold data for database server connection
 	struct CDBConnectionData {
+		CDBConnectionData() : connectToServer( false ) {}
 		bool connectToServer;	// true of we want to connect to a server
 		wxString serverName;
 		wxString userName;
 		wxString password;
+		// reads/writes the settings from/to the program configuration
+		void LoadFromConfig();
+		void SaveToConfig();
 		// Accepts the usual spellings of the local server, with an optional
 		// port/host suffix (host/3050, host:3050, [::1]).
 		bool IsLocalhost() {

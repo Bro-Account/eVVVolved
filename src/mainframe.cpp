@@ -849,17 +849,7 @@ bool CMainFrame::Create( wxWindow* parent, wxWindowID id, const wxString& captio
 	CreateAppearanceButton();
 	// the folder icon color is applied when the trees/lists (re)build
 	m_FolderIconColor = CUtils::FolderIconColorFromConfig();
-	pConfig->SetPath(wxT("/Settings/DatabaseServer"));
-	pConfig->Read( wxT("ConnectToServer"), &DBConnectionData.connectToServer, false );
-	DBConnectionData.serverName = pConfig->Read( wxT("ServerName"), wxEmptyString );
-	DBConnectionData.userName = pConfig->Read( wxT("UserName"), wxT("SYSDBA") );
-	wxString pwd = pConfig->Read( wxT("Password"), wxT("m1a1s1t1e1r1k1e1y1i1m1p1o1s1s1i1b1l1e1d1e1f1a1u1l1t1p1a1s1s1w1o1r1d") );
-	if( pwd == wxT("m1a1s1t1e1r1k1e1y1i1m1p1o1s1s1i1b1l1e1d1e1f1a1u1l1t1p1a1s1s1w1o1r1d") ) 
-		pwd = wxT("masterkey");	// default password for Firebird servers
-	else {
-		if( pwd != wxEmptyString )	pwd = CUtils::Encrypt( pwd );
-	}
-	DBConnectionData.password = pwd;
+	DBConnectionData.LoadFromConfig();
 	pConfig->Read( wxT("AlternateRowColors"), &m_AlternateRowColors, false );
 	pConfig->Read( wxT("ShowFolderSizes"), &m_ShowFolderSizes, true );
 	GetMenuBar()->Check( ID_VIEW_FOLDER_SIZES, m_ShowFolderSizes );
@@ -1852,13 +1842,7 @@ CMainFrame::~CMainFrame() {
 	if( m_FolderIconColor.IsOk() )
 		pConfig->Write( wxT("FolderColor"), m_FolderIconColor.GetAsString( wxC2S_HTML_SYNTAX ) );
 	pConfig->Write( wxT("CatalogAudioMetadata"), m_CatalogAudioMetadata );
-	pConfig->SetPath(wxT("/Settings/DatabaseServer"));
-	pConfig->Write( wxT("ConnectToServer"), DBConnectionData.connectToServer );
-	pConfig->Write( wxT("ServerName"),  DBConnectionData.serverName );
-	pConfig->Write( wxT("UserName"),  DBConnectionData.userName );
-	wxString pwd = DBConnectionData.password;
-	if( pwd != wxEmptyString )	pwd = CUtils::Encrypt( pwd );
-	pConfig->Write( wxT("Password"),  pwd );
+	DBConnectionData.SaveToConfig();
 	pConfig->Write( wxT("AlternateRowColors"), m_AlternateRowColors );
 	pConfig->Write( wxT("ShowFolderSizes"), m_ShowFolderSizes );
 
@@ -5180,6 +5164,36 @@ void CMainFrame::CDBConnectionData::GetConnectionData( wxString& serverName, wxS
 		userName = wxT("SYSDBA");
 		password = wxT("masterkey");
 	}
+}
+
+void CMainFrame::CDBConnectionData::LoadFromConfig() {
+	wxConfigBase* pConfig = wxConfigBase::Get();
+	if( pConfig == NULL )
+		return;
+	pConfig->SetPath( wxT("/Settings/DatabaseServer") );
+	pConfig->Read( wxT("ConnectToServer"), &connectToServer, false );
+	serverName = pConfig->Read( wxT("ServerName"), wxEmptyString );
+	userName = pConfig->Read( wxT("UserName"), wxT("SYSDBA") );
+	wxString pwd = pConfig->Read( wxT("Password"), wxT("m1a1s1t1e1r1k1e1y1i1m1p1o1s1s1i1b1l1e1d1e1f1a1u1l1t1p1a1s1s1w1o1r1d") );
+	if( pwd == wxT("m1a1s1t1e1r1k1e1y1i1m1p1o1s1s1i1b1l1e1d1e1f1a1u1l1t1p1a1s1s1w1o1r1d") )
+		pwd = wxT("masterkey");	// default password for Firebird servers
+	else {
+		if( pwd != wxEmptyString )	pwd = CUtils::Encrypt( pwd );
+	}
+	password = pwd;
+}
+
+void CMainFrame::CDBConnectionData::SaveToConfig() {
+	wxConfigBase* pConfig = wxConfigBase::Get();
+	if( pConfig == NULL )
+		return;
+	pConfig->SetPath( wxT("/Settings/DatabaseServer") );
+	pConfig->Write( wxT("ConnectToServer"), connectToServer );
+	pConfig->Write( wxT("ServerName"), serverName );
+	pConfig->Write( wxT("UserName"), userName );
+	wxString pwd = password;
+	if( pwd != wxEmptyString )	pwd = CUtils::Encrypt( pwd );
+	pConfig->Write( wxT("Password"), pwd );
 }
 
 
