@@ -184,8 +184,8 @@ private:
 	// paramIndex (right after the catalog); returns an error message or an
 	// empty string
 	wxString ReadCommandParameters( wxCmdLineParser& cmdParser, size_t paramIndex );
-	// prints the result line of a catalog/update scan
-	static void PrintScanCounts( const wxString& title, long added, long updated, long deleted, long deletedFolders, long unchanged );
+	// prints the result line of a catalog/update scan (nothing with --quiet)
+	void PrintScanCounts( const wxString& title, long added, long updated, long deleted, long deletedFolders, long unchanged );
 
 	// pointer to the main frame of the program
 	CMainFrame* mainWindow;
@@ -216,6 +216,7 @@ private:
 	wxString m_CliTargetFile;
 	wxString m_CliFormat;	// text (default), json or csv
 	wxString m_CliLogFile;
+	bool m_CliQuiet;	// true: no success messages
 	// the shell's current location: an empty volume name is the volume list
 	wxString m_ShellVolumeName;
 	wxString m_ShellFolderPath;	// relative to the volume root, empty = root

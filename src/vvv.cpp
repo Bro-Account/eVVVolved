@@ -139,6 +139,7 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 	{ wxCMD_LINE_SWITCH, NULL, "no-headers", "does not write the column headers (export command)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "format", "output format: text, json or csv (list, search and info commands)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "log", "appends a log of the command (start, end, exit code) to this file", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_SWITCH, "q", "quiet", "does not print the success messages (errors are always printed)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_PARAM, NULL, NULL, "command and its parameters, or a catalog to open", wxCMD_LINE_VAL_STRING, wxCMD_LINE_PARAM_OPTIONAL | wxCMD_LINE_PARAM_MULTIPLE },
 	{ wxCMD_LINE_NONE }
 };
@@ -593,6 +594,7 @@ bool CVvvApp::OnInit()
 	m_CliTargetFile = wxEmptyString;
 	m_CliFormat = wxEmptyString;
 	m_CliLogFile = wxEmptyString;
+	m_CliQuiet = false;
 	m_CliNoAudio = false;
 	m_CliRecursive = false;
 	m_CliFolders = false;
@@ -1233,6 +1235,7 @@ wxString CVvvApp::ReadCommandParameters( wxCmdLineParser& cmdParser, size_t para
 			m_CliFormat = value;
 		if( cmdParser.Found( wxT("log"), &value ) )
 			m_CliLogFile = value;
+		m_CliQuiet = cmdParser.Found( wxT("quiet") );
 	}
 
 	if( paramCount > paramIndex ) {
@@ -1398,6 +1401,7 @@ bool CVvvApp::RunShellLine( const wxString& catalogName, const wxString& cmdLine
 	m_CliTargetFile = wxEmptyString;
 	m_CliFormat = wxEmptyString;
 	m_CliLogFile = wxEmptyString;
+	m_CliQuiet = false;
 	m_CliNoAudio = false;
 	m_CliRecursive = false;
 	m_CliFolders = false;
@@ -1644,7 +1648,8 @@ int CVvvApp::CliRemoveVolume() {
 	}
 	CBaseDB::GetDatabase()->UpdateStatistics( CBaseDB::usAll );
 
-	CUtils::MsgStdout( wxString::Format( _("Volume \"%s\" removed"), m_CliVolumeName ) );
+	if( !m_CliQuiet )
+		CUtils::MsgStdout( wxString::Format( _("Volume \"%s\" removed"), m_CliVolumeName ) );
 	return 0;
 }
 
@@ -1671,7 +1676,8 @@ int CVvvApp::CliRenameVolume() {
 		throw;
 	}
 
-	CUtils::MsgStdout( wxString::Format( _("Volume \"%s\" renamed to \"%s\""), oldName, m_CliNewName ) );
+	if( !m_CliQuiet )
+		CUtils::MsgStdout( wxString::Format( _("Volume \"%s\" renamed to \"%s\""), oldName, m_CliNewName ) );
 	return 0;
 }
 
@@ -2005,7 +2011,8 @@ int CVvvApp::CliBackup() {
 	wxString serverName, userName, password;
 	m_ConnectionData.GetConnectionData( serverName, userName, password );
 	CBaseDB::BackupFirebirdDatabase( serverName, userName, password, m_CliBackupFile, CBaseDB::GetDatabase()->GetDatabaseName() );
-	CUtils::MsgStdout( _("Backup completed: ") + m_CliBackupFile );
+	if( !m_CliQuiet )
+		CUtils::MsgStdout( _("Backup completed: ") + m_CliBackupFile );
 	return 0;
 }
 
@@ -2034,7 +2041,8 @@ int CVvvApp::CliRestore() {
 	// the restore runs on this machine: use the embedded server's credentials
 	CBaseDB::CreateFirebirdDatabaseOnDisk( wxEmptyString, wxT("SYSDBA"), wxT("masterkey"), m_CliBackupFile, m_CliTargetFile );
 	CUtils::NormalizeRestoredFileName( m_CliTargetFile );
-	CUtils::MsgStdout( _("Restore completed: ") + m_CliTargetFile );
+	if( !m_CliQuiet )
+		CUtils::MsgStdout( _("Restore completed: ") + m_CliTargetFile );
 	return 0;
 }
 
@@ -2177,10 +2185,12 @@ int CVvvApp::CliCompact() {
 		wxLogNull ln;
 		newSize = wxFileName::GetSize( catalogName );
 	}
-	CUtils::MsgStdout( _("Compaction completed: ")
-		+ CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) oldSize.GetValue() ) )
-		+ wxT(" -> ") + CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) newSize.GetValue() ) ) );
-	CUtils::MsgStdout( _("The pre-compaction catalog has been kept as: ") + bakFile );
+	if( !m_CliQuiet ) {
+		CUtils::MsgStdout( _("Compaction completed: ")
+			+ CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) oldSize.GetValue() ) )
+			+ wxT(" -> ") + CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) newSize.GetValue() ) ) );
+		CUtils::MsgStdout( _("The pre-compaction catalog has been kept as: ") + bakFile );
+	}
 	return 0;
 }
 
@@ -2401,14 +2411,18 @@ int CVvvApp::CliConvert() {
 		wxLogNull ln;
 		newSize = wxFileName::GetSize( fileName );
 	}
-	CUtils::MsgStdout( _("Conversion completed: ")
-		+ CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) oldSize.GetValue() ) )
-		+ wxT(" -> ") + CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) newSize.GetValue() ) ) );
-	CUtils::MsgStdout( _("The old catalog has been kept as: ") + oldFile );
+	if( !m_CliQuiet ) {
+		CUtils::MsgStdout( _("Conversion completed: ")
+			+ CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) oldSize.GetValue() ) )
+			+ wxT(" -> ") + CUtils::HumanReadableFileSize( wxLongLong( (wxLongLong_t) newSize.GetValue() ) ) );
+		CUtils::MsgStdout( _("The old catalog has been kept as: ") + oldFile );
+	}
 	return 0;
 }
 
 void CVvvApp::PrintScanCounts( const wxString& title, long added, long updated, long deleted, long deletedFolders, long unchanged ) {
+	if( m_CliQuiet )
+		return;
 	const long counts[] = { added, updated, deleted, deletedFolders, unchanged };
 	const wxString labels[] = { _("added"), _("updated"), _("deleted"), _("folders deleted"), _("unchanged") };
 	const int countCount = WXSIZEOF( counts );
