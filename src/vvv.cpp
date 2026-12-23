@@ -99,7 +99,13 @@
  */
 
 ////@begin implement app
+#ifdef VVV_CONSOLE_ENTRY
+// vvvc.cpp supplies main() and calls wxEntry()
+DECLARE_APP( CVvvApp )
+IMPLEMENT_APP_NO_MAIN( CVvvApp )
+#else
 IMPLEMENT_APP( CVvvApp )
+#endif
 ////@end implement app
 
 /*!
@@ -144,19 +150,7 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 	{ wxCMD_LINE_NONE }
 };
 
-#ifdef __WXMSW__
-// The exe is a console subsystem program so cmd waits for it, feeds stdin to
-// the shell and sees its exit code. GUI mode frees the console before creating
-// the main window, so no black console window stays on screen. wxWidgets
-// exports wxEntry rather than wWinMain, so call it from main.
-static void FreeConsoleIfAttached() {
-	FreeConsole();
-}
 
-int main( int argc, char** argv ) {
-	return wxEntry( argc, argv );
-}
-#endif
 
 // default name for a new volume: the volume label on Windows, the last part
 // of the path elsewhere
@@ -630,7 +624,8 @@ bool CVvvApp::OnInit()
 		"  convert <catalog>\n"
 		"          converts a VVV 1.5 catalog to the current format\n"
 		"  shell   <catalog>\n"
-		"          runs commands interactively, one per line\n" ) );
+		"          runs commands interactively, one per line (on Windows use\n"
+		"          vvvc.exe for interactive input)\n" ) );
 	int res;
 	{
 		wxLogNull log;
@@ -801,11 +796,6 @@ bool CVvvApp::OnInit()
 		}
 		return true;
 	}
-
-#ifdef __WXMSW__
-	// no command: start the GUI and get rid of the console window
-	FreeConsoleIfAttached();
-#endif
 
 	try {
         mainWindow = new CMainFrame( NULL, CMainFrame::ID_MAIN_FRAME );

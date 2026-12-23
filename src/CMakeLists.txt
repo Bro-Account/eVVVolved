@@ -98,6 +98,7 @@ set( SRCS
   opencatalog.cpp
   opencatalog.h
   resource.h
+  vvvc.cpp
   restore.cpp
   restore.h
   settings.cpp
@@ -130,14 +131,19 @@ if(APPLE)
   set( SRCS ${SRCS} ${OSX_ICON_FILES} )
 ENDIF(APPLE)
 
-# Console subsystem on Windows: cmd.exe then waits for commands, feeds stdin
-# to the interactive shell and sees %ERRORLEVEL%. GUI mode frees the console
-# before creating the main window (see CVvvApp::OnInit).
-add_executable( vvv MACOSX_BUNDLE ${SRCS} )
+# vvv.exe is the GUI application (WIN32: no console window on double-click).
+# vvvc.exe is the console companion for the command line and interactive
+# shell: cmd.exe waits for it, feeds it stdin and sees %ERRORLEVEL%.
+add_executable( vvv WIN32 MACOSX_BUNDLE ${SRCS} )
+if( WIN32 )
+  add_executable( vvvc ${SRCS} vvvc.cpp )
+  set_target_properties( vvvc PROPERTIES COMPILE_DEFINITIONS "VVV_CONSOLE_ENTRY" )
+endif()
 if( WIN32 AND MSVC )
   # vvv.rc embeds the wxWidgets manifest (common controls v6 + DPI awareness),
   # so the linker must not generate a second one.
   target_link_options( vvv PRIVATE /MANIFEST:NO )
+  target_link_options( vvvc PRIVATE /MANIFEST:NO )
 endif()
 if(APPLE)
   # VVV.app / Contents/MacOS/VVV, as the upstream macOS releases were named
@@ -149,12 +155,18 @@ if(APPLE)
   set_target_properties( vvv PROPERTIES MACOSX_BUNDLE_INFO_PLIST ${PROJECT_SOURCE_DIR}/vvv-Info.plist )
 ENDIF(APPLE)
 
+foreach( _target vvv )
+  if(WIN32)
+    target_link_libraries( ${_target} debug ${TAGLIB_LIB_PATH_DEBUG} optimized ${TAGLIB_LIB_PATH_RELEASE} )
+  else(WIN32)
+    target_link_libraries( ${_target} ${TAGLIB_LIB} )
+  endif(WIN32)
+  target_link_libraries( ${_target} data_interface ibpp ${wxWidgets_LIBRARIES} )
+endforeach()
 if(WIN32)
-  target_link_libraries( vvv debug ${TAGLIB_LIB_PATH_DEBUG} optimized ${TAGLIB_LIB_PATH_RELEASE} )
-else(WIN32)
-  target_link_libraries( vvv ${TAGLIB_LIB} )
-endif(WIN32)
-target_link_libraries(vvv data_interface ibpp ${wxWidgets_LIBRARIES})
+  target_link_libraries( vvvc debug ${TAGLIB_LIB_PATH_DEBUG} optimized ${TAGLIB_LIB_PATH_RELEASE} )
+  target_link_libraries( vvvc data_interface ibpp ${wxWidgets_LIBRARIES} )
+endif()
 
 # Lean unit tests for the pure helpers (see tests/test_helpers.cpp).
 # BUILD_TESTING comes from include(CTest) in the top-level CMakeLists.
@@ -243,6 +255,9 @@ if( UNIX AND NOT APPLE AND NOT TAGLIB_LIB MATCHES "\\.(a|lib)$" )
 endif()
 
 install( TARGETS vvv DESTINATION . )
+if( WIN32 )
+  install( TARGETS vvvc DESTINATION . )
+endif()
 
 if( APPLE )
   # copy the Firebird 5 runtime (embedded engine = libfbclient + plugins/libEngine13), Resources, not Frameworks: it contains data files; vvv.cpp points FIREBIRD at it
