@@ -11,8 +11,8 @@
 #   TagLib         2.3.2   - built from source into /usr/local when the
 #                            system TagLib is older than 2.0 (the code is
 #                            developed against TagLib 2)
-#   Firebird       5.0.4   - official Linux tarball into
-#                            deps/firebird-5.0.4-<arch> (fetch-firebird5-linux.sh)
+#   Firebird       5.0.5   - official Linux tarball into
+#                            deps/firebird-5.0.5-<arch> (fetch-firebird5-linux.sh)
 #   Firebird       2.5.3   - old-catalog conversion helper, native arm64/amd64
 #                            packages of Debian 8 into deps/firebird-2.5-<arch>
 #                            (fetch-firebird25.sh)

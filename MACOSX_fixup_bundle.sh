@@ -140,7 +140,7 @@ while read -r f; do
 done < <(macho_files)
 # release builds (VVV_MIN_MACOS, scripts/release-macos.sh): every Mach-O is VVV_ARCH only (default arm64), needs at most that
 # macOS. Dev builds link Homebrew bottles made for the host macOS and skip this.
-# ponytail: Firebird 5.0.4's ICU 71 dylibs say minos 15.0 and are let through, untested below 15: they link only
+# ponytail: Firebird 5's ICU 71 dylibs say minos 15.0 and are let through, untested below 15: they link only
 # libSystem and libc++, but may still use newer symbols. If they fail on Monterey, build ICU 71 in build-deps-macos.sh.
 is_fb_icu() {
   local n
