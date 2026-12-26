@@ -102,7 +102,7 @@ component (Visual Studio 18 2026 generator tested), Windows PowerShell 5.1.
 
 Populate a `deps/` folder next to (or one level above) this checkout. The
 script `scripts/fetch-windows-deps.ps1` does that for you from the official
-downloads (wxWidgets 3.2.8 prebuilt MSVC x64 binaries, the Firebird 5.0.4
+downloads (wxWidgets 3.4.0 prebuilt MSVC x64 binaries, the Firebird 5.0.5
 zip kit and a static TagLib 2.3.2 build; needs 7-Zip, CMake and the
 Build Tools):
 
@@ -113,9 +113,9 @@ Build Tools):
 or assemble the folders manually:
 
 ```text
-deps\wxWidgets-3.2.8-x64     official wxWidgets 3.2.8 MSVC prebuilt DLLs (+ headers)
+deps\wxWidgets-3.4.0-x64     official wxWidgets 3.4.0 MSVC prebuilt DLLs (+ headers)
 deps\taglib-install-x64      TagLib 2.3.2 static build (lib\tag.lib + include\taglib)
-deps\firebird-5.0.4-x64      Firebird 5.0.4 runtime for the embedded engine
+deps\firebird-5.0.5-x64      Firebird 5.0.5 runtime for the embedded engine
 ```
 
 Then from this repository root:
@@ -176,7 +176,7 @@ cmake --build build-deb -j
 cpack --config build-deb/CPackConfig.cmake -G DEB
 ```
 
-The architecture is detected automatically (`deps/firebird-5.0.4-<arch>` and
+The architecture is detected automatically (`deps/firebird-5.0.5-<arch>` and
 `deps/firebird-2.5-<arch>` with `<arch>` = arm64 or x64); pass
 `-DVVV_FIREBIRD_ROOT=…` / `-DVVV_FB25_ROOT=…` to override. The CI workflow
 `.github/workflows/linux.yml` builds both architectures (native arm64 runner

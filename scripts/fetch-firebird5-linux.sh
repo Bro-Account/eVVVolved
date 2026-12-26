@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# Downloads the official Firebird 5.0.4 Linux tarball and stages the runtime
-# tree into deps/firebird-5.0.4-<arch> (the folder the Linux install rules
+# Downloads the official Firebird 5.0.5 Linux tarball and stages the runtime
+# tree into deps/firebird-5.0.5-<arch> (the folder the Linux install rules
 # copy next to the program as firebird/, where linux_specific/vvv-start.sh
 # points FIREBIRD at). Same role as fetch-firebird.sh on macOS and the zip
 # kit step in fetch-windows-deps.ps1 on Windows.
@@ -9,24 +9,24 @@
 # Architecture is taken from uname -m (aarch64 -> arm64, x86_64 -> x64);
 # override with VVV_ARCH=arm64|x64. Checksum-pinned. Re-running is safe.
 #
-# Note: the CMakeLists default path is deps/firebird-5.0.4-arm64; on other
+# Note: the CMakeLists default path is deps/firebird-5.0.5-arm64; on other
 # architectures pass -DVVV_FIREBIRD_ROOT=<deps dir> to CMake.
 
 set -euo pipefail
 
-FB_VERSION=5.0.4.1812-0
+FB_VERSION=5.0.5.2084-0
 case "${VVV_ARCH:-$(uname -m)}" in
-  aarch64|arm64) FB_ARCH=arm64; FB_SHA256=1a3eb3d46b82e96c784800aeec37287d4c47acec4d8caed6c7897beb4ff6cee0 ;;
-  x86_64|x64)    FB_ARCH=x64;   FB_SHA256=ab6a15a0258f38b022be496bb5e038c14e8628ce9acd0f9a06288a3baedd917b ;;
+  aarch64|arm64) FB_ARCH=arm64; FB_SHA256=a4327e74ab52f9d5fc59f9d3c8e0094b948540695ab0ebb0dd1fc02987eb5971 ;;
+  x86_64|x64)    FB_ARCH=x64;   FB_SHA256=ffc753d64d25544eb73bfde215b1cb94aaa3b54a017440508415a6ace07cf356 ;;
   *) echo "Unsupported architecture: ${VVV_ARCH:-$(uname -m)}" >&2; exit 1 ;;
 esac
 
 FB_NAME="Firebird-${FB_VERSION}-linux-${FB_ARCH}.tar.gz"
-FB_URL="https://github.com/FirebirdSQL/firebird/releases/download/v5.0.4/${FB_NAME}"
+FB_URL="https://github.com/FirebirdSQL/firebird/releases/download/v5.0.5/${FB_NAME}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEPS="${ROOT}/deps"
-DEST="${DEPS}/firebird-5.0.4-${FB_ARCH}"
+DEST="${DEPS}/firebird-5.0.5-${FB_ARCH}"
 
 if [ -f "${DEST}/lib/libfbclient.so" ] || [ -f "${DEST}/lib/"libfbclient.so.* ]; then
   echo "Firebird runtime already staged in ${DEST}"

@@ -10,8 +10,8 @@
         wxWidgets 3.4.0  - prebuilt MSVC binaries from the wxWidgets GitHub
                            release (headers + vc14x_x64 Dev import libraries +
                            ReleaseDLL binaries) -> deps\wxWidgets-3.4.0-x64
-        Firebird  5.0.4  - the official Windows zip kit (runtime files) ->
-                           deps\firebird-5.0.4-x64
+        Firebird  5.0.5  - the official Windows zip kit (runtime files) ->
+                           deps\firebird-5.0.5-x64
         TagLib    2.3.2  - source tarball, built as a static library with
                            CMake -> deps\taglib-install-x64
 
@@ -54,9 +54,10 @@ $WX_ASSETS = @(
     @{ Name = "wxMSW-$WX_VERSION`_vc14x_x64_ReleaseDLL.7z";  Sha256 = 'f1a64fb724899e4083c1f40016f6b310ac9c39c93cb193a28db513392a186594' }
 )
 
-$FB_VERSION   = '5.0.4'
-$FB_NAME      = 'Firebird-5.0.4.1812-0-windows-x64.zip'
+$FB_VERSION   = '5.0.5'
+$FB_NAME      = 'Firebird-5.0.5.2084-0-windows-x64.zip'
 $FB_URL       = "https://github.com/FirebirdSQL/firebird/releases/download/v$FB_VERSION/$FB_NAME"
+$FB_SHA256    = '1ccc6c17906089843982b2073f847b77f76c344523a4adc2100bf80edc9c8492'
 
 $TL_VERSION   = '2.3.2'
 $TL_NAME      = "taglib-$TL_VERSION.tar.gz"
@@ -166,7 +167,7 @@ if (-not $SkipFirebird) {
         Write-Host "Firebird already present: $fbTarget"
     } else {
         $local = Join-Path $DownloadDir $FB_NAME
-        Get-RemoteFile -Url $FB_URL -File $local | Out-Null
+        Get-RemoteFile -Url $FB_URL -File $local -Algorithm SHA256 -ExpectedHash $FB_SHA256 | Out-Null
         Write-Host "Extracting Firebird into $fbTarget"
         $tmp = Join-Path $DownloadDir 'fb-unpack'
         Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

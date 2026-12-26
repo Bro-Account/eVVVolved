@@ -208,7 +208,7 @@ elseif( UNIX )
   else()
     set( _vvv_fb_arch x64 )
   endif()
-  set( VVV_FIREBIRD_ROOT "${PROJECT_SOURCE_DIR}/deps/firebird-5.0.4-${_vvv_fb_arch}" CACHE PATH "Firebird runtime folder" )
+  set( VVV_FIREBIRD_ROOT "${PROJECT_SOURCE_DIR}/deps/firebird-5.0.5-${_vvv_fb_arch}" CACHE PATH "Firebird runtime folder" )
   find_library( FB_LIB fbclient PATHS ${VVV_FIREBIRD_ROOT}/lib NO_DEFAULT_PATH )
   if( NOT FB_LIB )
     find_library( FB_LIB fbclient PATHS /usr/lib /usr/local/lib /opt/firebird/lib ${PROJECT_SOURCE_DIR}/firebird_runtime/firebird )
@@ -428,14 +428,14 @@ if( WIN32 )
   # next to vvv.exe (CUtils::GetDataFilesPath() returns the exe folder).
   # Overridable so build.ps1 can point at the deps\ folder it provisioned
   # (which on CI lives inside the checkout, not one level above it).
-  set( VVV_FIREBIRD_ROOT "${PROJECT_SOURCE_DIR}/../deps/firebird-5.0.4-x64" CACHE PATH "Firebird 5.0.4 runtime folder" )
+  set( VVV_FIREBIRD_ROOT "${PROJECT_SOURCE_DIR}/../deps/firebird-5.0.5-x64" CACHE PATH "Firebird 5.0.5 runtime folder" )
   if( NOT VVV_FIREBIRD_ROOT )
     if( CMAKE_SIZEOF_VOID_P EQUAL 8 )
       set( _vvv_fb_arch x64 )
     else()
       set( _vvv_fb_arch x86 )
     endif()
-    set( VVV_FIREBIRD_ROOT "${PROJECT_SOURCE_DIR}/../deps/firebird-5.0.4-${_vvv_fb_arch}" )
+    set( VVV_FIREBIRD_ROOT "${PROJECT_SOURCE_DIR}/../deps/firebird-5.0.5-${_vvv_fb_arch}" )
   endif()
 
   file( GLOB VVV_FB_ROOT_FILES

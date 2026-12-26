@@ -89,14 +89,14 @@ Contents
     vvv-struct-update.fdb      schema upgrade scripts (the same file the app uses)
     firebird-2.5\              Firebird 2.5.9 embedded tools:
                                  gbak.exe, isql.exe, fbclient.dll (= fbembed)
-    firebird-5\                Firebird 5.0.4 embedded tools:
+    firebird-5\                Firebird 5.0.5 embedded tools:
                                  gbak.exe, gfix.exe, isql.exe, fbclient.dll, engine13
 
 The engines are the official Firebird builds:
 
     Firebird-2.5.9.27139-0_x64.zip        (GitHub, tag R2_5_9)
     Firebird-2.5.9.27139-0_x64_embed.zip  (GitHub, tag R2_5_9)
-    Firebird 5.0.4                        (firebird-5.0.4-x64)
+    Firebird 5.0.5                        (firebird-5.0.5-x64)
 
 The folder is trimmed to the files gbak/isql need; the full installers,
 documentation and ICU data files are not included.

@@ -10,8 +10,7 @@
         deps\wxWidgets-3.4.0-x64
         deps\taglib-install-x86
         deps\taglib-install-x64
-        deps\firebird-5.0.4-x86
-        deps\firebird-5.0.4-x64
+        deps\firebird-5.0.5-x64
 
     Output:
         build-<arch>\src\Release\vvv.exe
@@ -92,7 +91,7 @@ function Invoke-Build([string]$a) {
     $wxLibDir = Join-Path $wxRoot "lib\$wxLibSub"
     $taglibRoot = Join-Path $DepsDir "taglib-install-$a"
     $taglibLib = Join-Path $taglibRoot 'lib\tag.lib'
-    $fbRoot = Join-Path $DepsDir "firebird-5.0.4-$a"
+    $fbRoot = Join-Path $DepsDir "firebird-5.0.5-$a"
     $buildDir = Join-Path $Root "build-$a"
     $runDir = Join-Path $Root "run-$a"
     $vsArch = if ($a -eq 'x86') { 'Win32' } else { 'x64' }

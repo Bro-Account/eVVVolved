@@ -8,7 +8,7 @@ folder or installer) carries these texts in its `licenses/` subfolder.
 | Component / files shipped | Version | License | Text in this folder |
 |---|---|---|---|
 | `vvv.exe` itself | 2.0 | GNU GPL 2 | `COPYING` (repository root; also staged) |
-| Firebird 5 runtime (`fbclient.dll`, `icudt63.dll`, `icuin63.dll`, `icuuc63.dll`, `zlib1.dll`, …) | 5.0.4 | Firebird **IDPL** + **IPL** | `Firebird-5-IDPLicense.txt`, `Firebird-5-IPLicense.txt` |
+| Firebird 5 runtime (`fbclient.dll`, `icudt63.dll`, `icuin63.dll`, `icuuc63.dll`, `zlib1.dll`, …) | 5.0.5 | Firebird **IDPL** + **IPL** | `Firebird-5-IDPLicense.txt`, `Firebird-5-IPLicense.txt` |
 | Firebird 2.5 conversion helper (`firebird-2.5\` subfolder, gbak/isql reading ODS 11) | 2.5.x | Firebird **IDPL** + **IPL** | the helper folder itself contains `IDPLicense.txt`/`IPLicense.txt` |
 | ICU data/runtime libraries (shipped by Firebird 5) | 63 | ICU license | `ICU-63-LICENSE.txt` |
 | zlib (`zlib1.dll`, shipped by Firebird 5) | 1.3.x | zlib license | `zlib-LICENSE.txt` |
