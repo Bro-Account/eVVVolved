@@ -13,54 +13,52 @@
 <H2>Command line switches</H2>
 Note: these information are for advanced users. You need them to use VVV in particular ways but are usually not needed by most users.<P>
 
-It is possible to pass the name of a catalog file to the command line. For example:<P>
+Without a command, eVVVolved starts its graphical interface; you can pass the name of a catalog file to open:<P>
 vvv "C:\My Catalogs\My Catalog.vvv"<P>
 
-VVV can be invoked from the command line using switches and options that make it possible to use VVV as a portable application or to update a volume in batch mode, without user input. Option values can be specified in three ways:
-<UL><LI>vvv -s "option value"
-<LI>vvv -s:"option value"
-<LI>vvv -s"option value"</UL>
+On Windows there are two executables with identical commands: <B>vvv.exe</B> (graphical interface, no console) and <B>vvvc.exe</B> (console application). Use <B>vvvc.exe</B> for command-line and interactive use: cmd.exe waits for it, shows its output and reports its exit code. On Linux and macOS the single <B>vvv</B> executable serves both.<P>
 
-<h3>VVV as a portable application</h3>
+<h3>Global options</h3>
+<UL>
+<LI><B>-h, --help</B> - shows the general usage; <B>vvvc &lt;command&gt; -h</B> shows detailed help for one command
+<LI><B>--version</B> - shows the program version
+<LI><B>-s &lt;file name&gt;</B> - uses this INI file as the settings store instead of the default location (Registry on Windows, config file on Linux/macOS), so the program can run as a portable app. It is a full file name, not a folder; it can be relative to the exe location or absolute. The default settings are neither read nor written in that run.
+<LI><B>-d &lt;folder name&gt;</B> - default folder for file dialogs (open catalog, export, backup). If relative it is relative to the exe location.
+<LI><B>--log &lt;file&gt;</B> - appends timestamped start and exit lines (with the exit code) to a log file, useful for scheduled runs
+<LI><B>-q, --quiet</B> - suppresses success messages (scan counts, completion notices); errors and command output are still printed
+</UL>
+Option values can be written in three ways: <B>-s "value"</B>, <B>-s:"value"</B>, or <B>-s"value"</B>.<P>
 
-It is possible to run VVV as a portable application, for example from an USB memory stick without installing it in the computer and without leaving any trace in the computer. The options to use the program as a portable application are the following:<P>
+<h3>Commands</h3>
+The first parameter is the command; most commands take a catalog name next. In the interactive shell the catalog is already open, so the catalog parameter is omitted.<P>
 
-<B>-s &lt;file name&gt;</B><P>
+<TABLE BORDER=1 CELLSPACING=0 CELLPADDING=4>
+<TR><TD><B>Command</B></TD><TD><B>Description</B></TD></TR>
+<TR><TD>update &lt;catalog&gt; &lt;volume name&gt; &lt;volume path&gt; [--no-audio]</TD><TD>Updates an existing volume. By default audio metadata is cataloged.</TD></TR>
+<TR><TD>catalog &lt;catalog&gt; &lt;volume path&gt; [--name &lt;volume name&gt;] [--no-audio]</TD><TD>Adds a new volume. The name defaults to the volume label (Windows) or the last part of the path.</TD></TR>
+<TR><TD>remove &lt;catalog&gt; &lt;volume name&gt;</TD><TD>Removes a volume and its recorded files from the catalog; files on disk are never deleted.</TD></TR>
+<TR><TD>rename &lt;catalog&gt; &lt;old name&gt; &lt;new name&gt;</TD><TD>Renames a volume.</TD></TR>
+<TR><TD>info &lt;catalog&gt; [volume name] [--format text|json|csv]</TD><TD>Shows catalog or volume information, including the free/total space snapshot.</TD></TR>
+<TR><TD>list &lt;catalog&gt; [volume name] [path] [-r] [--folders] [--no-files] [--format text|json|csv]</TD><TD>Lists the volumes, or the content of a volume folder. -r includes subfolders, --folders adds folder entries, --no-files lists only folders.</TD></TR>
+<TR><TD>search &lt;catalog&gt; &lt;text&gt; [--volume &lt;name&gt;] [--path &lt;folder&gt;] [--mode equal|starts-with|contains] [--format text|json|csv]</TD><TD>Searches file names with the same syntax as the GUI search box (words OR'd, +required, -excluded, "quoted sentence").</TD></TR>
+<TR><TD>export &lt;catalog&gt; [volume name] [path] [--output &lt;file&gt;] [--separator &lt;sep&gt;] [--no-headers]</TD><TD>Exports the catalog, a volume or a folder to CSV with the GUI's columns. --output writes a file with a UTF-8 BOM for Excel; --separator accepts ',' (default), 'tab' or '|'.</TD></TR>
+<TR><TD>backup &lt;catalog&gt; &lt;backup file&gt;</TD><TD>Backs up a catalog. Refuses to overwrite an existing file.</TD></TR>
+<TR><TD>restore &lt;backup file&gt; &lt;catalog&gt;</TD><TD>Restores a backup into a new catalog (the target must not exist).</TD></TR>
+<TR><TD>compact &lt;catalog&gt;</TD><TD>Rebuilds the catalog to reclaim unused space; keeps &lt;name&gt;.pre-compact.bak.</TD></TR>
+<TR><TD>convert &lt;catalog&gt;</TD><TD>Converts a VVV 1.5 catalog to the current format in place; keeps &lt;name&gt;-vvv15.vvv.</TD></TR>
+<TR><TD>shell &lt;catalog&gt;</TD><TD>Runs commands interactively against one open catalog. Browse built-ins: cd, ls, pwd; exit or quit leaves the shell.</TD></TR>
+</TABLE><P>
 
-specifies the name of a file used to store the program's settings. Note that it is a full file name, not a path to a folder. The file name can be relative to the  program's executable location or it can be absolute.<BR>
-Without this option the settings would be stored in the computer, using the Registry under Windows and files under other operating systems. With this option settings are always stored in a file, and you can store that file in the USB stick.<P>
+<B>list</B>, <B>search</B> and <B>info</B> accept <B>--format text|json|csv</B> (text by default). The json and csv formats use stable English field names, so scripts do not depend on the interface language. Errors always go to stderr. Exit codes: 0 success, 1 command line error, 2 operation failed, 3 unexpected error.<P>
 
-So for example you can use one of the following command lines:<P>
-
-<UL><LI>vvv -s "..\DataSettings\VVV Settings File.txt"
-<LI>vvv -s:"..\DataSettings\VVV Settings File.txt"
-<LI>vvv -s"..\DataSettings\VVV Settings File.txt"</UL><P>
-
-<B>-d &lt;folder name&gt;</B><P>
-
-specifies the default folder when creating a new catalog. If relative it is relative to the  program's executable location.
-
-<h3>How to batch-update a volume</h3>
-
-These options are used to run the program from the command line instead of running it as a GUI application. They can be used to update volumes from the command line.<P>
-
-<B>-v &lt;volume name&gt;</B><P>
-
-specifies a volume name to be processed. &lt;volume name&gt; is a string.<P>
-   
-<B>-vp &lt;volume path&gt;</B><P>
-
-specifies the path of the volume to be processed in the file system. If relative it is relative to the  program's executable location.<P>
-   
-<B>-u</B><P>
-
-update the volume. This switch causes VVV to run in command line mode instead of showing a GUI.<BR>
-When using this switch you always need to pass a catalog name, the volume name (<B>-v</B>) and the volume path (<B>-vp</B>) in the command line.<BR>
-The program will not reopen the last used catalog, since it might change.<P>
-   
-So to update a volume in batch mode you must use all the three switches above and supply a catalog name. For example:<P>
-
-vvv -u -v:"Ever changing volume" -vp:"D:\" "C:\Catalogs\MyCatalog.vvv"<P>
+<h3>Examples</h3>
+<UL>
+<LI>vvvc catalog "C:\Catalogs\MyCatalog.vvv" "D:\" --name "Backup D"
+<LI>vvvc update "C:\Catalogs\MyCatalog.vvv" "Backup D" "D:\"
+<LI>vvvc search "C:\Catalogs\MyCatalog.vvv" "+invoice -draft" --mode contains --format json
+<LI>vvvc export "C:\Catalogs\MyCatalog.vvv" "Backup D" --output "D:\report.csv"
+<LI>vvvc shell "C:\Catalogs\MyCatalog.vvv"
+</UL>
 
 If a remote Firebird server is configured in Options, the catalog name given on the command line is a server-side path or alias, not a path on this computer.<P>
 </FONT></BODY></HTML>
