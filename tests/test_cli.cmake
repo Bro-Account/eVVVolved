@@ -121,6 +121,23 @@ if(NOT shelllog MATCHES "shell: start" OR NOT shelllog MATCHES "info: start"
 	message(SEND_ERROR "shell log: ${shelllog}")
 endif()
 
+# dir is an alias for ls, including the --plain switch
+file(WRITE "${WORKDIR}/dircmds.txt" "cd TestVol\ndir --plain\nexit\n")
+execute_process(COMMAND "${VVVC}" shell "${WORKDIR}/test.vvv"
+	WORKING_DIRECTORY "${WORKDIR}"
+	INPUT_FILE "${WORKDIR}/dircmds.txt"
+	RESULT_VARIABLE rc
+	OUTPUT_VARIABLE out
+	ERROR_VARIABLE err
+	OUTPUT_STRIP_TRAILING_WHITESPACE
+	ERROR_STRIP_TRAILING_WHITESPACE)
+if(NOT rc EQUAL 0)
+	message(SEND_ERROR "dir alias shell exit ${rc}\\nstdout: ${out}\\nstderr: ${err}")
+endif()
+if(NOT out MATCHES "alpha.txt")
+	message(SEND_ERROR "dir alias missing the file: ${out}")
+endif()
+
 # bad option: exit 1, no stdout
 run_cli(1 list "${WORKDIR}/test.vvv" --bogus)
 if(NOT out STREQUAL "")

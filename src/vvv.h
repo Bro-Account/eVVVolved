@@ -47,6 +47,7 @@
 #include "mainframe.h"
 ////@end includes
 #include "wx/filename.h"
+#include "wx/arrstr.h"
 
 #include "wx/help.h"
 #include "wx/html/helpctrl.h"
@@ -185,6 +186,8 @@ private:
 	int ShellChangeDir( const wxString& target );
 	// the current location: "/" for the volume list, else volume\folder
 	wxString ShellLocation();
+	// tab completion for the interactive shell: returns complete input lines
+	wxArrayString ShellComplete( const wxString& line );
 	// reads the parameters of m_CliCommand from cmdParser, starting at
 	// paramIndex (right after the catalog); returns an error message or an
 	// empty string

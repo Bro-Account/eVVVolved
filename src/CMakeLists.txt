@@ -102,6 +102,8 @@ set( SRCS
   restore.h
   settings.cpp
   settings.h
+  shell_editor.cpp
+  shell_editor.h
   update_volume.cpp
   update_volume.h
   utils.cpp

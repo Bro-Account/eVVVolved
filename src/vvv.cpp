@@ -61,6 +61,7 @@
 #include "wx/txtstrm.h"
 #include "wx/filename.h"
 #include "wx/filefn.h"
+#include "wx/dir.h"
 #include "wx/sysopt.h"
 #include "wx/stdpaths.h"
 #include "wx/config.h"
@@ -83,6 +84,7 @@
 #include "data_interface/firebird_db.h"
 #include "decode_search_string.h"
 #include "chooselang.h"
+#include "shell_editor.h"
 
 #ifdef __WXMSW__
 #include "wx/msw/wrapwin.h"
@@ -95,6 +97,19 @@
 
 ////@begin XPM images
 ////@end XPM images
+
+#if defined(__WXMSW__) && defined(VVV_CONSOLE_ENTRY)
+// The command line output is written as UTF-8 bytes. wxWidgets and wxLocale
+// call setlocale during startup, which resets the console code page, so it
+// must be switched to UTF-8 again after those calls (wmain in vvvc.cpp saves
+// the original pages and restores them when the program ends).
+static void EnableConsoleUtf8() {
+	if( GetConsoleOutputCP() != 0 )
+		SetConsoleOutputCP( CP_UTF8 );
+	if( GetConsoleCP() != 0 )
+		SetConsoleCP( CP_UTF8 );
+}
+#endif
 
 /*!
  * Application instance implementation
@@ -785,6 +800,9 @@ void CVvvApp::Init()
 
 bool CVvvApp::OnInit()
 {    
+#if defined(__WXMSW__) && defined(VVV_CONSOLE_ENTRY)
+	EnableConsoleUtf8();
+#endif
 	g_startupDir = wxGetCwd();
 
 #ifdef __WXMAC__
@@ -1022,6 +1040,10 @@ bool CVvvApp::OnInit()
     wxLanguage lang = GetUILanguage();
 	m_locale.Init( lang );
 	m_locale.AddCatalog( wxT("vvv") );
+#if defined(__WXMSW__) && defined(VVV_CONSOLE_ENTRY)
+	// m_locale.Init calls setlocale, which resets the console code page
+	EnableConsoleUtf8();
+#endif
 
 
 	//	if( m_locale.Init(wxLANGUAGE_DEFAULT, wxLOCALE_LOAD_DEFAULT | wxLOCALE_CONV_ENCODING) ) {
@@ -1280,8 +1302,10 @@ wxString CVvvApp::CommandHelp( CliCommand cmd ) {
 		case cliShell:
 			return wxString::Format( _( "Usage: %s shell <catalog>\n\n"
 				"Runs the commands interactively against one open catalog (on Windows use\n"
-				"vvvc.exe). Browse built-ins: cd, ls [--plain], pwd; exit or quit leaves\n"
-				"the shell. In the shell the catalog is already open, so commands omit it." ), prog.c_str() );
+				"vvvc.exe). Browse built-ins: cd, ls (dir), pwd. Tab completes commands,\n"
+				"options, volumes and folders; Up/Down recall previous lines. exit or quit\n"
+				"leaves the shell. In the shell the catalog is already open, so commands\n"
+				"omit it." ), prog.c_str() );
 		default:
 			return wxEmptyString;
 	}
@@ -1688,20 +1712,21 @@ static bool StdoutIsTerminal() {
 // catalog, which is already open
 static wxString ShellUsageText() {
 	return _( "Commands (the catalog is already open):\n"
-		"  cd      [volume name or folder]  changes the current folder (cd .. goes up)\n"
-		"  ls      [--plain]  lists the current folder with size and date;\n"
-		"          --plain lists the names only\n"
-		"  pwd     shows the current folder\n"
-		"  update  <volume name> <volume path>\n"
-		"  catalog <volume path> [--name <volume name>]\n"
-		"  remove  <volume name>\n"
-		"  rename  <old volume name> <new volume name>\n"
-		"  info    [volume name]\n"
-		"  list    [volume name] [path] [-r] [--folders] [--no-files] [--plain]\n"
-		"  search  <text> [--volume <volume name>] [--path <folder>] [--mode <mode>]\n"
-		"  export  [volume name] [path]\n"
-		"  backup  <backup file>\n"
+		"  cd        [volume name or folder]  changes the current folder (cd .. goes up)\n"
+		"  ls, dir   [--plain]  lists the current folder with size and date;\n"
+		"            --plain lists the names only\n"
+		"  pwd       shows the current folder\n"
+		"  update    <volume name> <volume path>\n"
+		"  catalog   <volume path> [--name <volume name>]\n"
+		"  remove    <volume name>\n"
+		"  rename    <old volume name> <new volume name>\n"
+		"  info      [volume name]\n"
+		"  list      [volume name] [path] [-r] [--folders] [--no-files] [--plain]\n"
+		"  search    <text> [--volume <volume name>] [--path <folder>] [--mode <mode>]\n"
+		"  export    [volume name] [path]\n"
+		"  backup    <backup file>\n"
 		"  compact\n"
+		"  Tab completes commands, options, volumes and folders; Up/Down recall previous lines\n"
 		"  exit or quit leaves the shell, -h shows this help" );
 }
 
@@ -1715,23 +1740,27 @@ int CVvvApp::CliShell() {
 	m_ShellLogFile = m_CliLogFile;
 	if( interactive )
 		CUtils::MsgStdout( wxString::Format( _("Interactive mode for %s: type exit to leave, -h for the commands."), catalogName ) );
+	CShellLineEditor editor( [this]( const wxString& line ) { return ShellComplete( line ); } );
 	int shellExitCode = 0;
 	bool firstLine = true;
 	while( true ) {
+		wxString cmdLine;
 		if( interactive ) {
 			const wxString prompt = m_ShellVolumeName.empty() ? wxString( wxT("vvv> ") ) : ShellLocation() + wxT("> ");
-			std::cout << CUtils::wx2std( prompt, &wxConvUTF8 );
-			std::cout.flush();
+			if( !editor.ReadLine( prompt, cmdLine ) )
+				break;
 		}
-		std::string line;
-		if( !std::getline( std::cin, line ) )
-			break;	// end of input (ctrl-Z on Windows, ctrl-D elsewhere)
-		// strip a UTF-8 byte order mark from the start of piped command files
-		if( firstLine && line.size() >= 3
-			&& (unsigned char) line[0] == 0xEF && (unsigned char) line[1] == 0xBB && (unsigned char) line[2] == 0xBF )
-			line.erase( 0, 3 );
-		firstLine = false;
-		wxString cmdLine = CUtils::std2wx( line, &wxConvUTF8 );
+		else {
+			std::string line;
+			if( !std::getline( std::cin, line ) )
+				break;	// end of input (ctrl-Z on Windows, ctrl-D elsewhere)
+			// strip a UTF-8 byte order mark from the start of piped command files
+			if( firstLine && line.size() >= 3
+				&& (unsigned char) line[0] == 0xEF && (unsigned char) line[1] == 0xBB && (unsigned char) line[2] == 0xBF )
+				line.erase( 0, 3 );
+			firstLine = false;
+			cmdLine = CUtils::std2wx( line, &wxConvUTF8 );
+		}
 		cmdLine.Trim();
 		cmdLine.Trim( false );
 		if( cmdLine.empty() )
@@ -1983,15 +2012,15 @@ int CVvvApp::ShellChangeDir( const wxString& target ) {
 
 bool CVvvApp::RunShellBuiltin( const wxArrayString& tokens, int& exitCode ) {
 	const wxString name = tokens[0];
-	if( name != wxT("cd") && name != wxT("ls") && name != wxT("pwd") )
+	if( name != wxT("cd") && name != wxT("ls") && name != wxT("dir") && name != wxT("pwd") )
 		return false;
 
 	if( name == wxT("pwd") )
 		CUtils::MsgStdout( ShellLocation() );
-	else if( name == wxT("ls") ) {
+	else if( name == wxT("ls") || name == wxT("dir") ) {
 		bool plain = false;
 		if( tokens.size() > 2 ) {
-			CUtils::MsgStderr( _("Usage: ls [--plain]") );
+			CUtils::MsgStderr( _("Usage: ls|dir [--plain]") );
 			exitCode = 1;
 			return true;
 		}
@@ -1999,7 +2028,7 @@ bool CVvvApp::RunShellBuiltin( const wxArrayString& tokens, int& exitCode ) {
 			if( tokens[1] == wxT("--plain") || tokens[1] == wxT("-p") )
 				plain = true;
 			else {
-				CUtils::MsgStderr( _("Usage: ls [--plain]") );
+				CUtils::MsgStderr( _("Usage: ls|dir [--plain]") );
 				exitCode = 1;
 				return true;
 			}
@@ -2015,6 +2044,434 @@ bool CVvvApp::RunShellBuiltin( const wxArrayString& tokens, int& exitCode ) {
 	else
 		exitCode = ShellChangeDir( tokens[1] );
 	return true;
+}
+
+// one token of a shell line being completed; start is the position in the
+// original line so quotes and spacing before the token are kept
+struct ShellCompletionWord {
+	wxString raw;
+	wxString value;
+	size_t start;
+	size_t end;
+	bool quoted;
+};
+
+static bool ShellIsSpace( wxUniChar c ) {
+	return c == ' ' || c == '\t';
+}
+
+// splits a shell line for completion, keeping the original text of each token
+// and accepting an unclosed quote while the user is still typing it
+static std::vector<ShellCompletionWord> SplitShellCompletionWords( const wxString& line ) {
+	std::vector<ShellCompletionWord> words;
+	size_t i = 0;
+	const size_t n = line.length();
+	while( i < n ) {
+		while( i < n && ShellIsSpace( line[i] ) )
+			i++;
+		if( i >= n )
+			break;
+		const size_t start = i;
+		wxString value;
+		bool quoted = false;
+		wxUniChar quote = 0;
+		while( i < n ) {
+			const wxUniChar c = line[i];
+			if( quote != 0 ) {
+				if( c == quote ) {
+					quote = 0;
+					i++;
+				}
+				else {
+					value += c;
+					i++;
+				}
+			}
+			else if( c == '"' || c == '\'' ) {
+				quote = c;
+				quoted = true;
+				i++;
+			}
+			else if( ShellIsSpace( c ) )
+				break;
+			else {
+				value += c;
+				i++;
+			}
+		}
+		words.push_back( ShellCompletionWord{ line.Mid( start, i - start ), value, start, i, quoted } );
+	}
+	return words;
+}
+
+static bool ShellStartsWith( const wxString& value, const wxString& prefix ) {
+	if( prefix.empty() )
+		return true;
+	if( prefix.length() > value.length() )
+		return false;
+	return value.Left( prefix.length() ).IsSameAs( prefix, wxFileName::IsCaseSensitive() );
+}
+
+static wxString QuoteShellCompletionWord( const wxString& value, bool forceQuote ) {
+	bool needQuote = forceQuote || value.Find( wxT(' ') ) != wxNOT_FOUND
+		|| value.Find( wxT('\t') ) != wxNOT_FOUND
+		|| value.Find( wxT('"') ) != wxNOT_FOUND
+		|| value.Find( wxT('\'') ) != wxNOT_FOUND;
+	if( !needQuote )
+		return value;
+	wxString quoted = value;
+	quoted.Replace( wxT("\""), wxT("\\\"") );
+	return wxT("\"") + quoted + wxT("\"");
+}
+
+static wxString MakeShellCompletionLine( const wxString& line, bool endsWithSpace, size_t tokenStart,
+	bool tokenQuoted, const wxString& value, bool trailingSpace ) {
+	wxString result = endsWithSpace ? line : line.Left( tokenStart );
+	result += QuoteShellCompletionWord( value, tokenQuoted );
+	if( trailingSpace )
+		result += wxT(" ");
+	return result;
+}
+
+static void ShellListVolumeNames( wxArrayString& names ) {
+	CVolumes vol;
+	vol.DBStartQueryListVolumes();
+	while( !vol.IsEOF() ) {
+		names.Add( vol.VolumeName );
+		vol.DBNextRow();
+	}
+}
+
+static bool ShellFindVolumeID( const wxString& name, int64_t& volumeID ) {
+	CVolumes vol;
+	vol.VolumeName = name;
+	const int64_t id = vol.GetIDFromName();
+	if( id < 0 )
+		return false;
+	volumeID = id;
+	return true;
+}
+
+// completes folder names for typed, a path relative to baseFolder inside the
+// volume; directory and file names keep the separator typed so far
+static wxArrayString ShellCompleteFolderPaths( int64_t volumeID, const wxString& baseFolder, const wxString& typed ) {
+	const wxString nativeSep( wxFileName::GetPathSeparator() );
+	int lastSep = -1;
+	for( int i = (int) typed.length() - 1; i >= 0; i-- ) {
+		const wxUniChar c = typed[i];
+		if( c == '/' || c == '\\' ) {
+			lastSep = i;
+			break;
+		}
+	}
+	const wxString dirPart = lastSep >= 0 ? typed.Left( lastSep + 1 ) : wxString();
+	const wxString leaf = lastSep >= 0 ? typed.Mid( lastSep + 1 ) : typed;
+	const bool rootRelative = !typed.empty() && ( typed[0] == '/' || typed[0] == '\\' );
+
+	wxString folderPath;
+	if( !rootRelative && !baseFolder.empty() ) {
+		folderPath = baseFolder;
+		if( !dirPart.empty() ) {
+			if( !folderPath.EndsWith( nativeSep ) && !folderPath.EndsWith( wxT("/") ) && !folderPath.EndsWith( wxT("\\") ) )
+				folderPath += nativeSep;
+			folderPath += dirPart;
+		}
+	}
+	else
+		folderPath = dirPart;
+
+	CVolumes volume( volumeID );
+	wxString fullPath;
+	const int64_t folderID = FindFolderID( volumeID, volume.PhysicalPath, folderPath, fullPath );
+	if( folderID < 0 )
+		return wxArrayString();
+	std::vector<std::pair<int64_t, wxString> > subfolders;
+	ReadSubfolders( volumeID, folderID, subfolders );
+	wxArrayString values;
+	for( size_t i = 0; i < subfolders.size(); i++ ) {
+		if( ShellStartsWith( subfolders[i].second, leaf ) )
+			values.Add( dirPart + subfolders[i].second );
+	}
+	return values;
+}
+
+// completes local file or directory names for the commands that take paths
+// on this computer; directoriesOnly is used for catalog and update
+static wxArrayString ShellCompleteLocalPaths( const wxString& typed, bool directoriesOnly ) {
+	int lastSep = -1;
+	for( int i = (int) typed.length() - 1; i >= 0; i-- ) {
+		const wxUniChar c = typed[i];
+		if( c == '/' || c == '\\' ) {
+			lastSep = i;
+			break;
+		}
+	}
+	const wxString dirPart = lastSep >= 0 ? typed.Left( lastSep + 1 ) : wxString();
+	const wxString leaf = lastSep >= 0 ? typed.Mid( lastSep + 1 ) : typed;
+	const wxString dirToList = dirPart.empty() ? wxString( wxT(".") ) : dirPart;
+	wxArrayString values;
+	if( !wxDirExists( dirToList ) )
+		return values;
+	wxDir dir( dirToList );
+	if( !dir.IsOpened() )
+		return values;
+	wxString name;
+	const int flags = directoriesOnly ? wxDIR_DIRS : ( wxDIR_DIRS | wxDIR_FILES );
+	bool more = dir.GetFirst( &name, wxEmptyString, flags );
+	while( more ) {
+		if( ShellStartsWith( name, leaf ) ) {
+			if( !directoriesOnly || wxDirExists( JoinPath( dirToList, name ) ) )
+				values.Add( dirPart + name );
+		}
+		more = dir.GetNext( &name );
+	}
+	return values;
+}
+
+static wxArrayString ShellCommandOptions( const wxString& command ) {
+	wxArrayString options;
+	if( command == wxT("ls") || command == wxT("dir") ) {
+		options.Add( wxT("--plain") );
+		options.Add( wxT("-p") );
+		return options;
+	}
+	const bool takesCommon = command == wxT("update") || command == wxT("catalog")
+		|| command == wxT("remove") || command == wxT("rename") || command == wxT("info")
+		|| command == wxT("list") || command == wxT("search") || command == wxT("export")
+		|| command == wxT("backup") || command == wxT("compact");
+	if( command == wxT("catalog") ) {
+		options.Add( wxT("--name") );
+		options.Add( wxT("--no-audio") );
+	}
+	else if( command == wxT("update") )
+		options.Add( wxT("--no-audio") );
+	else if( command == wxT("info") )
+		options.Add( wxT("--format") );
+	else if( command == wxT("list") ) {
+		options.Add( wxT("-r") );
+		options.Add( wxT("--recursive") );
+		options.Add( wxT("--folders") );
+		options.Add( wxT("--no-files") );
+		options.Add( wxT("--plain") );
+		options.Add( wxT("--format") );
+	}
+	else if( command == wxT("search") ) {
+		options.Add( wxT("--volume") );
+		options.Add( wxT("--path") );
+		options.Add( wxT("--mode") );
+		options.Add( wxT("--format") );
+	}
+	else if( command == wxT("export") ) {
+		options.Add( wxT("--virtual") );
+		options.Add( wxT("--output") );
+		options.Add( wxT("--separator") );
+		options.Add( wxT("--no-headers") );
+	}
+	if( takesCommon ) {
+		options.Add( wxT("--log") );
+		options.Add( wxT("-q") );
+		options.Add( wxT("--quiet") );
+		options.Add( wxT("-h") );
+		options.Add( wxT("--help") );
+	}
+	return options;
+}
+
+static bool ShellOptionTakesValue( const wxString& option ) {
+	return option == wxT("--format") || option == wxT("--log") || option == wxT("--volume")
+		|| option == wxT("--path") || option == wxT("--mode") || option == wxT("--output")
+		|| option == wxT("--separator") || option == wxT("--name") || option == wxT("--virtual")
+		|| option == wxT("-s") || option == wxT("--settings")
+		|| option == wxT("-d") || option == wxT("--data-folder");
+}
+
+wxArrayString CVvvApp::ShellComplete( const wxString& line ) {
+	wxArrayString candidates;
+	const std::vector<ShellCompletionWord> words = SplitShellCompletionWords( line );
+	const bool endsWithSpace = !line.empty() && ShellIsSpace( line.Last() );
+	const size_t currentIndex = endsWithSpace ? words.size()
+		: ( words.empty() ? 0 : words.size() - 1 );
+	wxString currentValue;
+	size_t currentStart = line.length();
+	bool currentQuoted = false;
+	if( !endsWithSpace && !words.empty() ) {
+		currentValue = words.back().value;
+		currentStart = words.back().start;
+		currentQuoted = words.back().quoted;
+	}
+
+	// adds a candidate only when it matches what has been typed; the line
+	// built here is the complete replacement for the current input
+	auto addCandidate = [&]( const wxString& value, bool trailingSpace ) {
+		if( !ShellStartsWith( value, currentValue ) )
+			return;
+		candidates.Add( MakeShellCompletionLine( line, endsWithSpace, currentStart,
+			currentQuoted, value, trailingSpace ) );
+	};
+
+	if( currentIndex == 0 ) {
+		static const wxChar* const commands[] = {
+			wxT("cd"), wxT("dir"), wxT("ls"), wxT("pwd"), wxT("update"), wxT("catalog"),
+			wxT("remove"), wxT("rename"), wxT("info"), wxT("list"), wxT("search"),
+			wxT("export"), wxT("backup"), wxT("compact"), wxT("exit"), wxT("quit")
+		};
+		for( size_t i = 0; i < sizeof( commands ) / sizeof( commands[0] ); i++ )
+			addCandidate( commands[i], true );
+		if( currentValue.StartsWith( wxT("-") ) ) {
+			addCandidate( wxT("-h"), true );
+			addCandidate( wxT("--help"), true );
+		}
+		return candidates;
+	}
+
+	const wxString command = words[0].value;
+
+	// the previous token is an option that needs a value
+	if( words[currentIndex - 1].value.StartsWith( wxT("-") )
+		&& ShellOptionTakesValue( words[currentIndex - 1].value ) ) {
+		const wxString option = words[currentIndex - 1].value;
+		wxArrayString values;
+		if( option == wxT("--format") ) {
+			values.Add( wxT("text") );
+			values.Add( wxT("json") );
+			values.Add( wxT("csv") );
+		}
+		else if( option == wxT("--mode") ) {
+			values.Add( wxT("equal") );
+			values.Add( wxT("starts-with") );
+			values.Add( wxT("contains") );
+		}
+		else if( option == wxT("--separator") )
+			values.Add( wxT("tab") );
+		else if( option == wxT("--volume") )
+			ShellListVolumeNames( values );
+		else if( option == wxT("--path") ) {
+			wxString volumeName;
+			for( size_t i = 1; i + 1 < currentIndex; i++ ) {
+				if( words[i].value == wxT("--volume") )
+					volumeName = words[i + 1].value;
+			}
+			int64_t volumeID = -1;
+			if( !volumeName.empty() && ShellFindVolumeID( volumeName, volumeID ) )
+				values = ShellCompleteFolderPaths( volumeID, wxEmptyString, currentValue );
+		}
+		else if( option == wxT("--log") || option == wxT("--output") )
+			values = ShellCompleteLocalPaths( currentValue, false );
+		for( size_t i = 0; i < values.GetCount(); i++ )
+			addCandidate( values[i], true );
+		return candidates;
+	}
+
+	// an option being typed: offer the options valid for this command; cd has
+	// no options, so a folder name starting with '-' is still completed there
+	if( currentValue.StartsWith( wxT("-") ) ) {
+		const wxArrayString options = ShellCommandOptions( command );
+		if( !options.IsEmpty() ) {
+			for( size_t i = 0; i < options.GetCount(); i++ )
+				addCandidate( options[i], true );
+			return candidates;
+		}
+	}
+
+	// count the positional parameters already typed (options and their values
+	// are skipped) to know which parameter is being completed
+	wxArrayString positionals;
+	bool endOfOptions = false;
+	for( size_t i = 1; i < currentIndex; i++ ) {
+		const wxString value = words[i].value;
+		if( !endOfOptions && value == wxT("--") ) {
+			endOfOptions = true;
+			continue;
+		}
+		if( !endOfOptions && value.StartsWith( wxT("-") ) ) {
+			if( ShellOptionTakesValue( value ) && i + 1 < currentIndex )
+				i++;
+			continue;
+		}
+		positionals.Add( value );
+	}
+
+	if( command == wxT("cd") ) {
+		if( !positionals.IsEmpty() )
+			return candidates;
+		int64_t volumeID = -1;
+		if( m_ShellVolumeName.empty() || !ShellFindVolumeID( m_ShellVolumeName, volumeID ) ) {
+			wxArrayString volumes;
+			ShellListVolumeNames( volumes );
+			for( size_t i = 0; i < volumes.GetCount(); i++ )
+				addCandidate( volumes[i], true );
+			return candidates;
+		}
+		wxArrayString values;
+		const bool hasSeparator = currentValue.Find( wxT('\\') ) != wxNOT_FOUND
+			|| currentValue.Find( wxT('/') ) != wxNOT_FOUND;
+		if( hasSeparator )
+			values = ShellCompleteFolderPaths( volumeID, m_ShellFolderPath, currentValue );
+		else {
+			values = ShellCompleteFolderPaths( volumeID, m_ShellFolderPath, currentValue );
+			if( ShellStartsWith( wxT(".."), currentValue ) )
+				values.Add( wxT("..") );
+			// a plain name can also be another volume: cd switches to it
+			ShellListVolumeNames( values );
+		}
+		for( size_t i = 0; i < values.GetCount(); i++ )
+			addCandidate( values[i], true );
+		return candidates;
+	}
+
+	if( command == wxT("list") ) {
+		if( positionals.IsEmpty() ) {
+			wxArrayString volumes;
+			ShellListVolumeNames( volumes );
+			for( size_t i = 0; i < volumes.GetCount(); i++ )
+				addCandidate( volumes[i], true );
+		}
+		else if( positionals.GetCount() == 1 ) {
+			int64_t volumeID = -1;
+			if( ShellFindVolumeID( positionals[0], volumeID ) ) {
+				const wxArrayString values = ShellCompleteFolderPaths( volumeID, wxEmptyString, currentValue );
+				for( size_t i = 0; i < values.GetCount(); i++ )
+					addCandidate( values[i], true );
+			}
+		}
+		return candidates;
+	}
+
+	if( command == wxT("info") || command == wxT("remove") || command == wxT("rename")
+		|| command == wxT("update") || command == wxT("export") ) {
+		if( positionals.IsEmpty() ) {
+			wxArrayString volumes;
+			ShellListVolumeNames( volumes );
+			for( size_t i = 0; i < volumes.GetCount(); i++ )
+				addCandidate( volumes[i], true );
+		}
+		else if( positionals.GetCount() == 1 && command == wxT("export") ) {
+			int64_t volumeID = -1;
+			if( ShellFindVolumeID( positionals[0], volumeID ) ) {
+				const wxArrayString values = ShellCompleteFolderPaths( volumeID, wxEmptyString, currentValue );
+				for( size_t i = 0; i < values.GetCount(); i++ )
+					addCandidate( values[i], true );
+			}
+		}
+		else if( positionals.GetCount() == 1 && command == wxT("update") ) {
+			const wxArrayString values = ShellCompleteLocalPaths( currentValue, true );
+			for( size_t i = 0; i < values.GetCount(); i++ )
+				addCandidate( values[i], true );
+		}
+		return candidates;
+	}
+
+	if( command == wxT("catalog") && positionals.IsEmpty() ) {
+		const wxArrayString values = ShellCompleteLocalPaths( currentValue, true );
+		for( size_t i = 0; i < values.GetCount(); i++ )
+			addCandidate( values[i], true );
+	}
+	else if( command == wxT("backup") && positionals.IsEmpty() ) {
+		const wxArrayString values = ShellCompleteLocalPaths( currentValue, false );
+		for( size_t i = 0; i < values.GetCount(); i++ )
+			addCandidate( values[i], true );
+	}
+	return candidates;
 }
 
 int CVvvApp::CliUpdateVolume() {

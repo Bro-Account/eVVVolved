@@ -46,7 +46,7 @@ The first parameter is the command; most commands take a catalog name next. In t
 <TR><TD>restore &lt;backup file&gt; &lt;catalog&gt;</TD><TD>Restores a backup into a new local catalog (the target must not exist).</TD></TR>
 <TR><TD>compact &lt;catalog&gt;</TD><TD>Rebuilds the catalog to reclaim unused space; keeps &lt;name&gt;.pre-compact.bak.</TD></TR>
 <TR><TD>convert &lt;catalog&gt;</TD><TD>Converts a VVV 1.5 catalog to the current format in place; keeps &lt;name&gt;-vvv15.vvv.</TD></TR>
-<TR><TD>shell &lt;catalog&gt;</TD><TD>Runs commands interactively against one open catalog. Browse built-ins: cd, ls, pwd; exit or quit leaves the shell.</TD></TR>
+<TR><TD>shell &lt;catalog&gt;</TD><TD>Runs commands interactively against one open catalog. Browse built-ins: cd, ls (dir), pwd; Tab completes commands, options, volumes and folders, Up/Down recall previous lines, and exit or quit leaves the shell.</TD></TR>
 </TABLE><P>
 
 <B>list</B>, <B>search</B> and <B>info</B> accept <B>--format text|json|csv</B> (text by default). The json and csv formats use stable English field names, so scripts do not depend on the interface language. Errors always go to stderr. Exit codes: 0 success, 1 command line error, 2 operation failed, 3 unexpected error.<P>

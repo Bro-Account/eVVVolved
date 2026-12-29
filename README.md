@@ -253,9 +253,11 @@ vvvc shell   "D:\Catalogs\Storage.vvv"
 
 Available commands: `update`, `catalog`, `remove`, `rename`, `info`, `list`,
 `search`, `export`, `backup`, `restore`, `compact`, `convert` and `shell`.
-`<command> -h` shows the details of one command. `list` and the shell's `ls`
-show size, modification time and path by default (`--plain` gives names or
-paths only); `--format text|json|csv` is available for `list`, `search` and
+`<command> -h` shows the details of one command. `list` and the shell's
+`ls`/`dir` show size, modification time and path by default (`--plain` gives
+names or paths only). In the interactive shell Tab completes commands,
+options, volumes and folders, and Up/Down recall previous lines.
+`--format text|json|csv` is available for `list`, `search` and
 `info` (`info` reports space as raw byte counts), `-q` suppresses success
 messages, and `--log <file>` appends start
 and exit lines for scheduled runs. `export --virtual <folder>` exports a

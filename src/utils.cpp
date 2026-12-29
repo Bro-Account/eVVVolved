@@ -33,6 +33,9 @@
 #include <wx/longlong.h>
 #include <wx/app.h>
 #include <wx/settings.h>
+#ifdef __WXMSW__
+#include "wx/msw/wrapwin.h"
+#endif
 
 // the folder line/fill masks live here (see GetFolderIconForPane)
 #include "graphics2/tree_png.inc"
@@ -121,19 +124,68 @@ bool CUtils::IsCommandLineMode(){
 	return commandLineMode;
 }
 
+#ifdef __WXMSW__
+// writes a line to the console as Unicode, independent of the console code
+// page, and as UTF-8 bytes when the handle is redirected to a file or pipe
+static void WriteConsoleText( DWORD stdHandle, const wxString& text, bool newline ) {
+	HANDLE handle = GetStdHandle( stdHandle );
+	if( handle == NULL || handle == INVALID_HANDLE_VALUE )
+		return;
+	DWORD mode = 0;
+	if( GetConsoleMode( handle, &mode ) ) {
+		wxString output = text;
+		if( newline )
+			output += wxT("\n");
+		// the console API writes lines with CR LF; the strings here use LF
+		wxString normalized;
+		normalized.reserve( output.length() + 8 );
+		for( size_t i = 0; i < output.length(); i++ ) {
+			const wxUniChar c = output[i];
+			if( c == '\n' && ( i == 0 || output[i - 1] != '\r' ) )
+				normalized += wxT("\r\n");
+			else
+				normalized += c;
+		}
+		const wchar_t* ptr = normalized.wc_str();
+		size_t remaining = normalized.length();
+		while( remaining > 0 ) {
+			DWORD written = 0;
+			DWORD chunk = (DWORD) ( remaining > 4096 ? 4096 : remaining );
+			if( !WriteConsoleW( handle, ptr, chunk, &written, NULL ) || written == 0 )
+				break;
+			ptr += written;
+			remaining -= written;
+		}
+		return;
+	}
+	std::string bytes = CUtils::wx2std( text, &wxConvUTF8 );
+	if( newline )
+		bytes += "\n";
+	DWORD written = 0;
+	WriteFile( handle, bytes.data(), (DWORD) bytes.size(), &written, NULL );
+}
+#endif
+
 void CUtils::MsgStderr( wxString errMsg ){
 	// This is only used by the command-line paths. On Windows the program is a
 	// GUI subsystem executable, so a message dialog would be invisible when the
 	// update is started from a script: always write to stderr instead.
-	// the console code page is set to UTF-8 by vvvc.exe, and redirected output
-	// is read as UTF-8 by scripts, so the bytes must always be UTF-8
+	// redirected output is read as UTF-8 by scripts, so the bytes are UTF-8
+#ifdef __WXMSW__
+	WriteConsoleText( STD_ERROR_HANDLE, errMsg, true );
+#else
 	std::cerr << wx2std( errMsg, &wxConvUTF8 ) << "\n";
 	std::cerr.flush();
+#endif
 }
 
 void CUtils::MsgStdout( wxString msg ){
+#ifdef __WXMSW__
+	WriteConsoleText( STD_OUTPUT_HANDLE, msg, true );
+#else
 	std::cout << wx2std( msg, &wxConvUTF8 ) << "\n";
 	std::cout.flush();
+#endif
 }
 
 void CUtils::NormalizeRestoredFileName( wxString databaseFile ) {

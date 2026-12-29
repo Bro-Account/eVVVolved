@@ -71,8 +71,9 @@ including --format text|json|csv on list, search and info.
   convert <catalog>
           Converts a VVV 1.5 catalog to the current format in place.
   shell   <catalog>
-          Runs commands interactively (browse built-ins: cd, ls, pwd;
-          exit or quit leaves the shell).
+          Runs commands interactively (browse built-ins: cd, ls (dir), pwd;
+          Tab completes commands, options, volumes and folders; Up/Down
+          recall previous lines; exit or quit leaves the shell).
 
 Exit codes: 0 success, 1 command line error, 2 operation failed, 3 unexpected.
 Errors go to stderr; a remote Firebird server's catalog name is a server-side
