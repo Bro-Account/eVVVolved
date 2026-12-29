@@ -1692,9 +1692,11 @@ void CMainFrame::DeleteAudioMetadataListControlHeaders( void ) {
 	
 	wxListCtrl *lctl = GetListControl();
 	int firstCol = m_CurrentView == cvPhysical ? N_BASE_COLS_PHYSICAL : N_BASE_COLS_VIRTUAL;
-	for( int k = 0; k < N_AUDIO_METADATA_COLUMNS; k ++ )
-		if( m_amdColumnsToShow[k] )
-			lctl->DeleteColumn( firstCol );
+	// remove every column after the base ones: the flags may already describe
+	// the new selection, while the control still holds the old columns
+	int max = lctl->GetColumnCount() - firstCol;
+	for( int k = 0; k < max; k ++ )
+		lctl->DeleteColumn( firstCol );
 	m_CurrentlyShowingAudioMetadata = false;
 }
 
@@ -3680,7 +3682,12 @@ void CMainFrame::UpdateStatusBar( long nObjects, wxLongLong sizeObjects, wxLongL
 	if( nObjects == 0 )
 		m_StatusBar->SetStatusText( wxEmptyString, sbeObjectsNumber );
 	else {
-		wxString s = _("Objects: ") + CUtils::long2string( nObjects );
+		// make sure there is a space between the translated label and the
+		// number even if a translation omits the trailing space
+		wxString s = _("Objects: ");
+		if( !s.EndsWith( wxT(" ") ) )
+			s += wxT(" ");
+		s += CUtils::long2string( nObjects );
 		m_StatusBar->SetStatusText( s, sbeObjectsNumber );
 	}
 
@@ -3690,6 +3697,8 @@ void CMainFrame::UpdateStatusBar( long nObjects, wxLongLong sizeObjects, wxLongL
 		// "Total size" only when the subfolders are included in the value,
 		// "File size" when the folders are not counted
 		wxString label = ( sizeObjectsTotal != sizeObjects ? _("Total size: ") : _("File size: ") );
+		if( !label.EndsWith( wxT(" ") ) )
+			label += wxT(" ");
 		m_StatusBar->SetStatusText( label + CUtils::HumanReadableFileSize( sizeObjectsTotal ), sbeObjectsSize );
 	}
 
@@ -3920,7 +3929,18 @@ void CMainFrame::OnPreferencesClick( wxCommandEvent& WXUNUSED(event) )
 	dlg.SetFolderColor( m_FolderIconColor );
 	if( dlg.ShowModal() == wxID_OK ) {
 		m_reopenLastUsedCatalog = dlg.GetReopenCatalog();
-		m_amdColumnsToShow = dlg.GetAmdColumnsToShow();
+		// has the user changed which audio metadata columns are shown?
+		bool metadataColumnsChanged = false;
+		bool* newAmdColumns = dlg.GetAmdColumnsToShow();
+		for( int k = 0; k < N_AUDIO_METADATA_COLUMNS; k++ ) {
+			if( m_amdColumnsToShow[k] != newAmdColumns[k] )
+				metadataColumnsChanged = true;
+		}
+		// the search view is not rebuilt below: clear rows that have audio
+		// metadata columns before the headers are recreated, otherwise they
+		// keep a column layout that no longer matches
+		const bool wasShowingAudioMetadata = m_CurrentlyShowingAudioMetadata;
+		m_amdColumnsToShow = newAmdColumns;
 		DBConnectionData.connectToServer = dlg.GetConnectServer();
 		DBConnectionData.serverName = dlg.GetServerName();
 		DBConnectionData.userName = dlg.GetUsername();
@@ -3934,7 +3954,13 @@ void CMainFrame::OnPreferencesClick( wxCommandEvent& WXUNUSED(event) )
 		ApplyAppearance( m_Appearance );
 		UpdateAppearanceButton();
 		UpdateIconsForAppearance();	// appearance and folder color
+		if( metadataColumnsChanged && wasShowingAudioMetadata ) {
+			DeleteAllListControlItems();
+			DeleteAudioMetadataListControlHeaders();
+		}
 		RefreshCurrentView();	// if the user changes the columns to show
+		// the search view rows are not rebuilt: update their row colors now
+		GetListControl()->AlternateRowColors( m_AlternateRowColors );
 	}
 
 }
