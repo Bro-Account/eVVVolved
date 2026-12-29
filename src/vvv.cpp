@@ -137,6 +137,7 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 	{ wxCMD_LINE_SWITCH, "r", "recursive", "lists the content of subfolders too (list command)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_SWITCH, NULL, "folders", "lists folders too, with a trailing separator (list command)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_SWITCH, NULL, "no-files", "lists only folders (list command)", wxCMD_LINE_VAL_NONE, 0 },
+	{ wxCMD_LINE_SWITCH, NULL, "plain", "name-only listing, without size and date (list command, shell ls)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "volume", "volume to search in (search command)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "path", "folder to search in, inside the volume (search command)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "mode", "search mode: equal, starts-with or contains (search command, default: contains)", wxCMD_LINE_VAL_STRING, 0 },
@@ -263,6 +264,28 @@ static wxString JsonEscape( const wxString& s ) {
 	return out;
 }
 
+// one value of a row: text (quoted), a number (unquoted in JSON and CSV) or
+// null (JSON null, empty CSV field)
+struct CCliValue {
+	enum Kind { text, number, nullValue };
+	Kind kind;
+	wxString value;
+	CCliValue() : kind( nullValue ) {}
+	static CCliValue Text( const wxString& v ) {
+		CCliValue c;
+		c.kind = text;
+		c.value = v;
+		return c;
+	}
+	static CCliValue Number( const wxString& v ) {
+		CCliValue c;
+		c.kind = number;
+		c.value = v;
+		return c;
+	}
+	static CCliValue Null() { return CCliValue(); }
+};
+
 // writes rows as they are produced: plain lines in text format (the first
 // field only), quoted fields with a header in CSV, or a JSON array of
 // objects. The field names are not translated: scripts read them.
@@ -284,11 +307,24 @@ public:
 			CUtils::MsgStdout( m_first ? wxString( wxT("[]") ) : wxString( wxT("]") ) );
 	}
 	void WriteRow( const std::vector<wxString>& values ) {
+		std::vector<CCliValue> typed;
+		typed.reserve( values.size() );
+		for( size_t i = 0; i < values.size(); i++ )
+			typed.push_back( CCliValue::Text( values[i] ) );
+		WriteRow( typed );
+	}
+	void WriteRow( const std::vector<CCliValue>& values ) {
 		if( m_format == wxT("json") ) {
 			wxString row = wxT("{");
 			for( size_t i = 0; i < values.size(); i++ ) {
 				if( i > 0 ) row += wxT(", ");
-				row += wxT("\"") + m_keys[i] + wxT("\": \"") + JsonEscape( values[i] ) + wxT("\"");
+				row += wxT("\"") + m_keys[i] + wxT("\": ");
+				if( values[i].kind == CCliValue::text )
+					row += wxT("\"") + JsonEscape( values[i].value ) + wxT("\"");
+				else if( values[i].kind == CCliValue::number )
+					row += values[i].value;
+				else
+					row += wxT("null");
 			}
 			row += wxT("}");
 			if( m_first ) {
@@ -303,12 +339,15 @@ public:
 			wxString row;
 			for( size_t i = 0; i < values.size(); i++ ) {
 				if( i > 0 ) row += wxT(",");
-				row += FormatStringForCSV( values[i] );
+				if( values[i].kind == CCliValue::text )
+					row += FormatStringForCSV( values[i].value );
+				else if( values[i].kind == CCliValue::number )
+					row += values[i].value;
 			}
 			CUtils::MsgStdout( row );
 		}
-		else if( !values.empty() )
-			CUtils::MsgStdout( values[0] );
+		else if( !values.empty() && values[0].kind == CCliValue::text )
+			CUtils::MsgStdout( values[0].value );
 	}
 	void WriteRow( const wxString& value ) {
 		std::vector<wxString> values;
@@ -320,6 +359,47 @@ private:
 	wxString m_format;
 	std::vector<wxString> m_keys;
 	bool m_first;
+};
+
+// writes the entries of a folder listing: detailed text columns (size,
+// modification time, path), plain names only, or the machine formats rows
+// (fields path, size, modified; size is null for folders)
+class CCliListWriter {
+public:
+	CCliListWriter( const wxString& format, bool plain, bool fullPath )
+		: m_plain( plain ), m_fullPath( fullPath ), m_rows( NULL ) {
+		if( format == wxT("json") || format == wxT("csv") ) {
+			std::vector<wxString> keys;
+			keys.push_back( wxT("path") );
+			keys.push_back( wxT("size") );
+			keys.push_back( wxT("modified") );
+			m_rows = new CCliRowWriter( format, keys );
+		}
+	}
+	~CCliListWriter() { delete m_rows; }
+	void WriteEntry( const wxString& fullPath, const wxString& shortName, bool isFolder, const wxLongLong& size, const wxDateTime& date ) {
+		if( m_rows != NULL ) {
+			std::vector<CCliValue> values;
+			values.push_back( CCliValue::Text( fullPath ) );
+			values.push_back( isFolder ? CCliValue::Null() : CCliValue::Number( size.ToString() ) );
+			values.push_back( CCliValue::Text( date.IsValid() ? date.FormatISOCombined( ' ' ) : wxString( wxT("-") ) ) );
+			m_rows->WriteRow( values );
+			return;
+		}
+		const wxString displayPath = m_fullPath ? fullPath : shortName;
+		if( m_plain ) {
+			CUtils::MsgStdout( displayPath );
+			return;
+		}
+		const wxString sizeText = isFolder ? wxString( wxT("<DIR>") ) : size.ToString();
+		const wxString dateText = date.IsValid() ? date.FormatISOCombined( ' ' ) : wxString( wxT("-") );
+		CUtils::MsgStdout( PadLeft( sizeText, 12 ) + wxT("  ") + PadRight( dateText, 19 ) + wxT("  ") + displayPath );
+	}
+
+private:
+	bool m_plain;
+	bool m_fullPath;
+	CCliRowWriter* m_rows;
 };
 
 // prints name/value pairs as two CSV columns or as one JSON object
@@ -340,27 +420,62 @@ static void PrintNameValueRows( const wxString& format, const std::vector<std::p
 	}
 }
 
+// a file row of a folder listing
+struct FileListEntry {
+	wxString name;
+	wxLongLong size;
+	wxDateTime date;
+};
+
+// reads the direct subfolders, the modification time stored for each of them
+// (the folder rows of the FILES table) and the files of a folder
+static void ReadFolderEntries( int64_t volumeID, int64_t folderID, bool readFolders, bool readFiles,
+	std::vector<std::pair<int64_t, wxString> >& subfolders, std::map<int64_t, wxDateTime>& folderDates,
+	std::vector<FileListEntry>& fileEntries ) {
+	if( readFolders )
+		ReadSubfolders( volumeID, folderID, subfolders );
+	if( !readFolders && !readFiles )
+		return;
+	CFiles files;
+	files.DBStartQueryListFiles( folderID );
+	while( !files.IsEOF() ) {
+		if( files.IsFolder() ) {
+			if( readFolders && !files.PathFileID.IsNull() )
+				folderDates[(int64_t) files.PathFileID] = files.DateTime;
+		}
+		else if( readFiles ) {
+			FileListEntry entry;
+			entry.name = files.FileName;
+			entry.size = files.FileSize;
+			entry.date = files.DateTime;
+			fileEntries.push_back( entry );
+		}
+		files.DBNextRow();
+	}
+}
+
 // writes the content of a folder: its subfolders and its files (each
 // optionally), then the subfolders recursively when asked to
-static void ListFolderContent( int64_t volumeID, int64_t folderID, const wxString& folderPath, bool recursive, bool showFolders, bool showFiles, CCliRowWriter& out ) {
+static void ListFolderContent( int64_t volumeID, int64_t folderID, const wxString& folderPath, bool recursive, bool showFolders, bool showFiles, CCliListWriter& out ) {
 	std::vector<std::pair<int64_t, wxString> > subfolders;
-	if( recursive || showFolders )
-		ReadSubfolders( volumeID, folderID, subfolders );
+	std::map<int64_t, wxDateTime> folderDates;
+	std::vector<FileListEntry> fileEntries;
+	ReadFolderEntries( volumeID, folderID, recursive || showFolders, showFiles, subfolders, folderDates, fileEntries );
 
+	const wxString sep( wxFileName::GetPathSeparator() );
 	if( showFolders ) {
-		for( size_t i = 0; i < subfolders.size(); i++ )
-			out.WriteRow( JoinPath( folderPath, subfolders[i].second ) + wxFileName::GetPathSeparator() );
+		for( size_t i = 0; i < subfolders.size(); i++ ) {
+			wxDateTime date;
+			std::map<int64_t, wxDateTime>::const_iterator it = folderDates.find( subfolders[i].first );
+			if( it != folderDates.end() )
+				date = it->second;
+			out.WriteEntry( JoinPath( folderPath, subfolders[i].second ) + sep, subfolders[i].second + sep, true, 0, date );
+		}
 	}
 
 	if( showFiles ) {
-		CFiles files;
-		files.DBStartQueryListFiles( folderID );
-		while( !files.IsEOF() ) {
-			// the folder rows are listed too: the folders are handled above
-			if( !files.IsFolder() )
-				out.WriteRow( JoinPath( folderPath, files.FileName ) );
-			files.DBNextRow();
-		}
+		for( size_t i = 0; i < fileEntries.size(); i++ )
+			out.WriteEntry( JoinPath( folderPath, fileEntries[i].name ), fileEntries[i].name, false, fileEntries[i].size, fileEntries[i].date );
 	}
 
 	if( recursive ) {
@@ -620,6 +735,7 @@ bool CVvvApp::OnInit()
 	m_CliRecursive = false;
 	m_CliFolders = false;
 	m_CliNoFiles = false;
+	m_CliPlain = false;
 	m_ShellQuiet = false;
 	m_ShellLogFile = wxEmptyString;
 	m_CliEarlyExitCode = -1;	// no early exit: start the GUI
@@ -1017,12 +1133,15 @@ wxString CVvvApp::CommandHelp( CliCommand cmd ) {
 				"snapshot. The json and csv formats use English field names; space values\n"
 				"are byte counts and the database version is a plain number." ), prog.c_str() );
 		case cliList:
-			return wxString::Format( _( "Usage: %s list <catalog> [volume name] [path] [-r] [--folders] [--no-files] [--format text|json|csv]\n\n"
-				"Without a volume name, lists the volumes. With one, lists the content of a\n"
-				"folder as full paths. The path is relative to the volume root or absolute\n"
-				"under the volume's stored path. -r includes subfolders; --folders adds\n"
-				"folder entries (trailing separator); --no-files lists only folders\n"
-				"(implies --folders)." ), prog.c_str() );
+			return wxString::Format( _( "Usage: %s list <catalog> [volume name] [path] [-r] [--folders] [--no-files] [--plain] [--format text|json|csv]\n\n"
+				"Without a volume name, lists the volumes (--plain prints their names only).\n"
+				"With one, lists the content of a folder: the default text listing shows\n"
+				"size in bytes, modification time and full path; --plain prints one full path\n"
+				"per line. The path is relative to the volume root or absolute under the\n"
+				"volume's stored path. -r includes subfolders; --folders adds folder entries\n"
+				"(trailing separator, size <DIR>); --no-files lists only folders (implies\n"
+				"--folders). json and csv rows have the fields path, size (byte count, null\n"
+				"for folders) and modified. --plain cannot be combined with json or csv." ), prog.c_str() );
 		case cliSearch:
 			return wxString::Format( _( "Usage: %s search <catalog> <text> [--volume <name>] [--path <folder>] [--mode equal|starts-with|contains] [--format text|json|csv]\n\n"
 				"Searches file names with the GUI search syntax: words are OR'd, +word is\n"
@@ -1054,8 +1173,8 @@ wxString CVvvApp::CommandHelp( CliCommand cmd ) {
 		case cliShell:
 			return wxString::Format( _( "Usage: %s shell <catalog>\n\n"
 				"Runs the commands interactively against one open catalog (on Windows use\n"
-				"vvvc.exe). Browse built-ins: cd, ls, pwd; exit or quit leaves the shell.\n"
-				"In the shell the catalog is already open, so commands omit it." ), prog.c_str() );
+				"vvvc.exe). Browse built-ins: cd, ls [--plain], pwd; exit or quit leaves\n"
+				"the shell. In the shell the catalog is already open, so commands omit it." ), prog.c_str() );
 		default:
 			return wxEmptyString;
 	}
@@ -1246,6 +1365,7 @@ wxString CVvvApp::ReadCommandParameters( wxCmdLineParser& cmdParser, size_t para
 	m_CliRecursive = cmdParser.Found( wxT("recursive") );
 	m_CliFolders = cmdParser.Found( wxT("folders") );
 	m_CliNoFiles = cmdParser.Found( wxT("no-files") );
+	m_CliPlain = cmdParser.Found( wxT("plain") );
 	switch( m_CliCommand ) {
 		case cliUpdateVolume:
 			// <volume name> <volume path>
@@ -1363,6 +1483,12 @@ wxString CVvvApp::ReadCommandParameters( wxCmdLineParser& cmdParser, size_t para
 		&& m_CliCommand != cliList && m_CliCommand != cliSearch && m_CliCommand != cliInfo ) {
 		return _("The --format option is only valid with the list, search and info commands");
 	}
+	if( cmdParser.Found( wxT("plain") ) ) {
+		if( m_CliCommand != cliList )
+			return _("The --plain option is only valid with the list command");
+		if( m_CliFormat == wxT("json") || m_CliFormat == wxT("csv") )
+			return _("The --plain option cannot be used with --format json or csv");
+	}
 
 	// command options that make no sense for this command
 	if( m_CliCommand != cliUpdateVolume && m_CliCommand != cliCatalogVolume && cmdParser.Found( wxT("no-audio") ) ) {
@@ -1439,14 +1565,15 @@ static bool StdoutIsTerminal() {
 static wxString ShellUsageText() {
 	return _( "Commands (the catalog is already open):\n"
 		"  cd      [volume name or folder]  changes the current folder (cd .. goes up)\n"
-		"  ls      lists the current folder\n"
+		"  ls      [--plain]  lists the current folder with size and date;\n"
+		"          --plain lists the names only\n"
 		"  pwd     shows the current folder\n"
 		"  update  <volume name> <volume path>\n"
 		"  catalog <volume path> [--name <volume name>]\n"
 		"  remove  <volume name>\n"
 		"  rename  <old volume name> <new volume name>\n"
 		"  info    [volume name]\n"
-		"  list    [volume name] [path] [-r] [--folders] [--no-files]\n"
+		"  list    [volume name] [path] [-r] [--folders] [--no-files] [--plain]\n"
 		"  search  <text> [--volume <volume name>] [--path <folder>] [--mode <mode>]\n"
 		"  export  [volume name] [path]\n"
 		"  backup  <backup file>\n"
@@ -1545,6 +1672,7 @@ bool CVvvApp::RunShellLine( const wxString& catalogName, const wxString& cmdLine
 	m_CliRecursive = false;
 	m_CliFolders = false;
 	m_CliNoFiles = false;
+	m_CliPlain = false;
 
 	wxCmdLineParser cmdParser( g_cmdLineDesc, (int) argPtrs.size(), parserArgs );
 	int res;
@@ -1617,10 +1745,12 @@ wxString CVvvApp::ShellLocation() {
 	return location;
 }
 
-int CVvvApp::ShellList() {
+int CVvvApp::ShellList( bool plain ) {
 	if( m_ShellVolumeName.empty() ) {
 		// the volume list: the list command already prints it as a table
+		// (names only with --plain)
 		m_CliFormat = wxEmptyString;
+		m_CliPlain = plain;
 		m_CliVolumeName = wxEmptyString;
 		return CliList();
 	}
@@ -1640,17 +1770,21 @@ int CVvvApp::ShellList() {
 	}
 
 	// short names only: the prompt already shows the folder
+	const wxString sep( wxFileName::GetPathSeparator() );
 	std::vector<std::pair<int64_t, wxString> > subfolders;
-	ReadSubfolders( volumeID, folderID, subfolders );
-	for( size_t i = 0; i < subfolders.size(); i++ )
-		CUtils::MsgStdout( subfolders[i].second + wxFileName::GetPathSeparator() );
-	CFiles files;
-	files.DBStartQueryListFiles( folderID );
-	while( !files.IsEOF() ) {
-		if( !files.IsFolder() )
-			CUtils::MsgStdout( files.FileName );
-		files.DBNextRow();
+	std::map<int64_t, wxDateTime> folderDates;
+	std::vector<FileListEntry> fileEntries;
+	ReadFolderEntries( volumeID, folderID, true, true, subfolders, folderDates, fileEntries );
+	CCliListWriter out( wxEmptyString, plain, false );
+	for( size_t i = 0; i < subfolders.size(); i++ ) {
+		wxDateTime date;
+		std::map<int64_t, wxDateTime>::const_iterator it = folderDates.find( subfolders[i].first );
+		if( it != folderDates.end() )
+			date = it->second;
+		out.WriteEntry( subfolders[i].second + sep, subfolders[i].second + sep, true, 0, date );
 	}
+	for( size_t i = 0; i < fileEntries.size(); i++ )
+		out.WriteEntry( fileEntries[i].name, fileEntries[i].name, false, fileEntries[i].size, fileEntries[i].date );
 	return 0;
 }
 
@@ -1729,8 +1863,24 @@ bool CVvvApp::RunShellBuiltin( const wxArrayString& tokens, int& exitCode ) {
 
 	if( name == wxT("pwd") )
 		CUtils::MsgStdout( ShellLocation() );
-	else if( name == wxT("ls") )
-		exitCode = ShellList();
+	else if( name == wxT("ls") ) {
+		bool plain = false;
+		if( tokens.size() > 2 ) {
+			CUtils::MsgStderr( _("Usage: ls [--plain]") );
+			exitCode = 1;
+			return true;
+		}
+		if( tokens.size() == 2 ) {
+			if( tokens[1] == wxT("--plain") || tokens[1] == wxT("-p") )
+				plain = true;
+			else {
+				CUtils::MsgStderr( _("Usage: ls [--plain]") );
+				exitCode = 1;
+				return true;
+			}
+		}
+		exitCode = ShellList( plain );
+	}
 	else if( tokens.size() == 1 )
 		CUtils::MsgStdout( ShellLocation() );	// like cmd: cd alone shows the location
 	else if( tokens.size() > 2 ) {
@@ -1940,7 +2090,8 @@ int CVvvApp::CliInfo() {
 
 int CVvvApp::CliList() {
 	if( !m_CliVolumeName.empty() ) {
-		// list the content of a folder of one volume, one full path per line
+		// list the content of a folder of one volume: detailed columns by
+		// default, full paths only with --plain, or JSON/CSV rows
 		CVolumes vol;
 		vol.VolumeName = m_CliVolumeName;
 		const int64_t volumeID = vol.GetIDFromName();
@@ -1959,9 +2110,7 @@ int CVvvApp::CliList() {
 			return 2;
 		}
 		// --no-files implies --folders: without files only folders are left
-		std::vector<wxString> keys;
-		keys.push_back( wxT("path") );
-		CCliRowWriter writer( m_CliFormat, keys );
+		CCliListWriter writer( m_CliFormat, m_CliPlain, true );
 		ListFolderContent( volumeID, folderID, folderPath, m_CliRecursive, m_CliFolders || m_CliNoFiles, !m_CliNoFiles, writer );
 		return 0;
 	}
@@ -2007,6 +2156,10 @@ int CVvvApp::CliList() {
 		CCliRowWriter writer( m_CliFormat, keys );
 		for( size_t i = 0; i < rows.size(); i++ )
 			writer.WriteRow( rows[i] );
+	}
+	else if( m_CliPlain ) {
+		for( size_t i = 0; i < rows.size(); i++ )
+			CUtils::MsgStdout( rows[i][1] );
 	}
 	else {
 		CUtils::MsgStdout( PadLeft( idHeader, idWidth ) + wxT("  ") + PadRight( nameHeader, nameWidth )

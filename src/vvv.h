@@ -181,7 +181,7 @@ private:
 	bool RunShellLine( const wxString& catalogName, const wxString& cmdLine, int& exitCode );
 	// the browse built-ins (cd, ls, pwd); returns true when the line was one
 	bool RunShellBuiltin( const wxArrayString& tokens, int& exitCode );
-	int ShellList();
+	int ShellList( bool plain );
 	int ShellChangeDir( const wxString& target );
 	// the current location: "/" for the volume list, else volume\folder
 	wxString ShellLocation();
@@ -235,6 +235,7 @@ private:
 	bool m_CliRecursive;
 	bool m_CliFolders;
 	bool m_CliNoFiles;
+	bool m_CliPlain;	// name-only listing instead of the detailed columns
 	// >= 0: do not start the GUI (help, version or command-line error),
 	// exit with this code instead
 	int m_CliEarlyExitCode;

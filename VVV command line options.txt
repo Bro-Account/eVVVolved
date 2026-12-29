@@ -50,8 +50,10 @@ including --format text|json|csv on list, search and info.
           version is a plain number and the space values are byte counts
           (totalSpaceBytes, freeSpaceBytes).
   list    <catalog> [volume name] [path] [-r] [--folders] [--no-files]
-          [--format text|json|csv]
-          Lists volumes, or the content of a volume folder.
+          [--plain] [--format text|json|csv]
+          Lists volumes, or the content of a volume folder with size in
+          bytes, modification time and full path (--plain: names/paths only;
+          json/csv fields: path, size, modified).
   search  <catalog> <text> [--volume <name>] [--path <folder>]
           [--mode equal|starts-with|contains] [--format text|json|csv]
           Searches file names with the GUI search box syntax. Folders are
