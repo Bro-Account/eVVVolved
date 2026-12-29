@@ -14,7 +14,24 @@
 #endif
 
 #include "wx/init.h"
+#include "wx/msw/wrapwin.h"
 
-int main( int argc, char** argv ) {
-	return wxEntry( argc, argv );
+// wmain gives the full Unicode command line (main's char** argv uses the ANSI
+// code page and loses characters outside it).
+int wmain( int argc, wchar_t** argv ) {
+	// The output is written as UTF-8 bytes (shared with redirected output).
+	// An attached console must use the same code page; the previous ones are
+	// put back when the program ends so the user's console is left unchanged.
+	const UINT oldOutputCP = GetConsoleOutputCP();
+	const UINT oldInputCP = GetConsoleCP();
+	if( oldOutputCP != 0 )
+		SetConsoleOutputCP( CP_UTF8 );
+	if( oldInputCP != 0 )
+		SetConsoleCP( CP_UTF8 );
+	const int result = wxEntry( argc, argv );
+	if( oldOutputCP != 0 )
+		SetConsoleOutputCP( oldOutputCP );
+	if( oldInputCP != 0 )
+		SetConsoleCP( oldInputCP );
+	return result;
 }

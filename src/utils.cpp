@@ -125,12 +125,14 @@ void CUtils::MsgStderr( wxString errMsg ){
 	// This is only used by the command-line paths. On Windows the program is a
 	// GUI subsystem executable, so a message dialog would be invisible when the
 	// update is started from a script: always write to stderr instead.
-	std::cerr << wx2std( errMsg ) << "\n";
+	// the console code page is set to UTF-8 by vvvc.exe, and redirected output
+	// is read as UTF-8 by scripts, so the bytes must always be UTF-8
+	std::cerr << wx2std( errMsg, &wxConvUTF8 ) << "\n";
 	std::cerr.flush();
 }
 
 void CUtils::MsgStdout( wxString msg ){
-	std::cout << wx2std( msg ) << "\n";
+	std::cout << wx2std( msg, &wxConvUTF8 ) << "\n";
 	std::cout.flush();
 }
 

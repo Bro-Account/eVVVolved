@@ -157,6 +157,8 @@ private:
 	static wxString CommandName( CliCommand cmd );
 	// runs the command given on the command line, returns the exit code
 	int RunCliCommand();
+	// opens the catalog if needed and runs m_CliCommand; throws on errors
+	int ExecuteCliCommand();
 	// opens a catalog without creating the main window (command line
 	// commands need the database only), returns false on failure
 	bool OpenCatalogHeadless( const wxString& catalogName );
@@ -174,12 +176,13 @@ private:
 	int CliCompact();
 	int CliConvert();
 	int CliShell();
-	// runs one line typed in the shell, returns false when the shell must end
-	bool RunShellLine( const wxString& catalogName, const wxString& cmdLine );
+	// runs one line typed in the shell, returns false when the shell must end;
+	// exitCode receives the exit code of the line
+	bool RunShellLine( const wxString& catalogName, const wxString& cmdLine, int& exitCode );
 	// the browse built-ins (cd, ls, pwd); returns true when the line was one
-	bool RunShellBuiltin( const wxArrayString& tokens );
-	void ShellList();
-	void ShellChangeDir( const wxString& target );
+	bool RunShellBuiltin( const wxArrayString& tokens, int& exitCode );
+	int ShellList();
+	int ShellChangeDir( const wxString& target );
 	// the current location: "/" for the volume list, else volume\folder
 	wxString ShellLocation();
 	// reads the parameters of m_CliCommand from cmdParser, starting at
@@ -222,6 +225,10 @@ private:
 	// the shell's current location: an empty volume name is the volume list
 	wxString m_ShellVolumeName;
 	wxString m_ShellFolderPath;	// relative to the volume root, empty = root
+	// the quiet and log settings of the shell command, used as the defaults
+	// for each line typed in the shell
+	bool m_ShellQuiet;
+	wxString m_ShellLogFile;
 	// the database connection settings, used when no main window is created
 	CMainFrame::CDBConnectionData m_ConnectionData;
 	bool m_CliNoAudio;

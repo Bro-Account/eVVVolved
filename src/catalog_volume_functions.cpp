@@ -85,7 +85,7 @@ CCatalogVolumeFunctions::~CCatalogVolumeFunctions(void)
 int64_t CCatalogVolumeFunctions::CatalogVolume( wxString volumePath, wxString volumeName ) {
 
 	if( !wxDirExists( volumePath ) )
-		throw CDataErrorException( _("The volume path does not exists"), CDataErrorException::ecFileSystem );
+		throw CDataErrorException( _("The volume path does not exist"), CDataErrorException::ecFileSystem );
 
 	// cataloging writes to the catalog: switch it to read-write if needed
 	CBaseDB* db = CBaseDB::GetDatabase();
@@ -388,7 +388,7 @@ void CCatalogVolumeFunctions::AddFolderToDB( wxString &path, wxString &fileName,
 void CCatalogVolumeFunctions::UpdateVolume( wxString volumePath, int64_t volumeID ) {
 
 	if( !wxDirExists( volumePath ) )
-		throw CDataErrorException( _("The volume path does not exists"), CDataErrorException::ecFileSystem );
+		throw CDataErrorException( _("The volume path does not exist"), CDataErrorException::ecFileSystem );
 
 	// updating a volume writes to the catalog: switch it to read-write if needed
 	CBaseDB* db = CBaseDB::GetDatabase();
