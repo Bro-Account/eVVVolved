@@ -78,6 +78,8 @@
 #include "data_interface/data_error.h"
 #include "data_interface/paths.h"
 #include "data_interface/files.h"
+#include "data_interface/virtual_paths.h"
+#include "data_interface/virtual_files.h"
 #include "data_interface/firebird_db.h"
 #include "decode_search_string.h"
 #include "chooselang.h"
@@ -141,6 +143,7 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 	{ wxCMD_LINE_OPTION, NULL, "volume", "volume to search in (search command)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "path", "folder to search in, inside the volume (search command)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "mode", "search mode: equal, starts-with or contains (search command, default: contains)", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_OPTION, NULL, "virtual", "virtual folder path to export, separated by / (export command)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "output", "writes to this file instead of the standard output (export command)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "separator", "field separator, \"tab\" for a TAB (export command, default: \",\")", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_SWITCH, NULL, "no-headers", "does not write the column headers (export command)", wxCMD_LINE_VAL_NONE, 0 },
@@ -551,6 +554,41 @@ static int64_t FindFolderID( int64_t volumeID, const wxString& volumePath, const
 	return chain.back();
 }
 
+// resolves a virtual folder path (folder names separated by "/" or "\");
+// returns its path id, or -1 when it does not exist
+static int64_t FindVirtualFolderID( const wxString& folderPath ) {
+	if( folderPath.empty() )
+		return -1;
+	wxStringTokenizer tokenizer( folderPath, wxString( wxT("/") ) + wxFileName::GetPathSeparator() );
+	std::vector<wxString> parts;
+	while( tokenizer.HasMoreTokens() ) {
+		const wxString part = tokenizer.GetNextToken();
+		if( !part.empty() && part != wxT(".") )
+			parts.push_back( part );
+	}
+	if( parts.empty() )
+		return -1;
+
+	int64_t current = -1;
+	for( size_t i = 0; i < parts.size(); i++ ) {
+		CVirtualPaths paths;
+		CNullableLong father;
+		if( current >= 0 )
+			father = CNullableLong( current );
+		paths.DBStartQueryListPaths( father );
+		int64_t found = -1;
+		while( !paths.IsEOF() ) {
+			if( paths.PathName.IsSameAs( parts[i], wxFileName::IsCaseSensitive() ) )
+				found = (int64_t) paths.PathID;
+			paths.DBNextRow();
+		}
+		if( found < 0 )
+			return -1;
+		current = found;
+	}
+	return current;
+}
+
 // the folder data needed to rebuild a physical path
 struct FolderInfo {
 	int64_t fatherID;
@@ -609,6 +647,34 @@ static void WriteCsvLine( wxTextOutputStream* out, const wxString& line ) {
 		*out << line << endl;
 	else
 		CUtils::MsgStdout( line );
+}
+
+// writes the CSV rows of a virtual folder and its subfolders, with the GUI's
+// virtual export columns (name, size, ext, date, physical path, description)
+static void ExportVirtualFolderRows( wxTextOutputStream* out, const wxString& separator, int64_t virtualFolderID ) {
+	CVirtualFiles files;
+	files.DBStartQueryListFiles( virtualFolderID );
+	while( !files.IsEOF() ) {
+		if( !files.IsFolder() ) {
+			wxString row = FormatStringForCSV( files.FileName ) + separator
+				+ files.FileSize.ToString() + separator
+				+ FormatStringForCSV( files.FileExt ) + separator;
+			if( files.DateTime.IsValid() )
+				row += files.DateTime.FormatISOCombined( ' ' );
+			row += separator;
+			row += FormatStringForCSV( files.FullPhysicalPath ) + separator
+				+ FormatStringForCSV( files.FileDescription );
+			WriteCsvLine( out, row );
+		}
+		files.DBNextRow();
+	}
+
+	CVirtualPaths paths;
+	paths.DBStartQueryListPaths( CNullableLong( virtualFolderID ) );
+	while( !paths.IsEOF() ) {
+		ExportVirtualFolderRows( out, separator, (int64_t) paths.PathID );
+		paths.DBNextRow();
+	}
 }
 
 // writes the CSV rows of a folder and of its subfolders
@@ -728,6 +794,7 @@ bool CVvvApp::OnInit()
 	m_CliNoHeaders = false;
 	m_CliBackupFile = wxEmptyString;
 	m_CliTargetFile = wxEmptyString;
+	m_CliVirtualPath = wxEmptyString;
 	m_CliFormat = wxEmptyString;
 	m_CliLogFile = wxEmptyString;
 	m_CliQuiet = false;
@@ -1149,12 +1216,16 @@ wxString CVvvApp::CommandHelp( CliCommand cmd ) {
 				"are not matched. --mode defaults to contains; --volume and --path restrict\n"
 				"the scope. A search text starting with '-' must follow '--'." ), prog.c_str() );
 		case cliExport:
-			return wxString::Format( _( "Usage: %s export <catalog> [volume name] [path] [--output <file>] [--separator <sep>] [--no-headers]\n\n"
+			return wxString::Format( _( "Usage: %s export <catalog> [volume name] [path] [--output <file>] [--separator <sep>] [--no-headers]\n"
+				"       %s export <catalog> --virtual <folder> [--output <file>] [--separator <sep>] [--no-headers]\n\n"
 				"Exports the whole catalog, one volume or one folder subtree to CSV with\n"
 				"the GUI's columns (volume, path, name, size, ext, date, description).\n"
-				"The separator defaults to ',' ('tab' for a TAB); --output writes a file\n"
-				"with a UTF-8 BOM for Excel instead of stdout (an existing file is\n"
-				"overwritten after the volume and path have been checked)." ), prog.c_str() );
+				"--virtual exports a virtual folder (folder path with / between levels)\n"
+				"with the GUI's virtual columns (name, size, ext, date, physical path,\n"
+				"description) instead of a physical volume. The separator defaults to ','\n"
+				"('tab' for a TAB); --output writes a file with a UTF-8 BOM for Excel\n"
+				"instead of stdout (an existing file is overwritten after the scope has\n"
+				"been checked)." ), prog.c_str(), prog.c_str() );
 		case cliBackup:
 			return wxString::Format( _( "Usage: %s backup <catalog> <backup file>\n\n"
 				"Writes a backup of the catalog. Refuses to overwrite an existing file." ), prog.c_str() );
@@ -1414,6 +1485,8 @@ wxString CVvvApp::ReadCommandParameters( wxCmdLineParser& cmdParser, size_t para
 			paramIndex++;
 			if( m_CliCommand == cliExport ) {
 				wxString value;
+				if( cmdParser.Found( wxT("virtual"), &value ) )
+					m_CliVirtualPath = value;
 				if( cmdParser.Found( wxT("output"), &value ) )
 					m_CliOutputFile = value;
 				if( cmdParser.Found( wxT("separator"), &value ) )
@@ -1502,6 +1575,12 @@ wxString CVvvApp::ReadCommandParameters( wxCmdLineParser& cmdParser, size_t para
 		&& ( cmdParser.Found( wxT("output") ) || cmdParser.Found( wxT("separator") ) || cmdParser.Found( wxT("no-headers") ) ) ) {
 		return _("The --output, --separator and --no-headers options are only valid with the export command");
 	}
+	if( cmdParser.Found( wxT("virtual") ) && m_CliCommand != cliExport )
+		return _("The --virtual option is only valid with the export command");
+	if( m_CliCommand == cliExport && cmdParser.Found( wxT("virtual") ) && m_CliVirtualPath.empty() )
+		return _("The --virtual option requires a virtual folder path");
+	if( m_CliCommand == cliExport && !m_CliVirtualPath.empty() && ( !m_CliVolumeName.empty() || !m_CliVolumePath.empty() ) )
+		return _("The --virtual option cannot be combined with a volume name or folder path");
 	if( m_CliCommand == cliSearch && m_CliVolumeName.empty() && !m_CliVolumePath.empty() ) {
 		return _("The --path option requires the --volume option");
 	}
@@ -1665,6 +1744,7 @@ bool CVvvApp::RunShellLine( const wxString& catalogName, const wxString& cmdLine
 	m_CliNoHeaders = false;
 	m_CliBackupFile = wxEmptyString;
 	m_CliTargetFile = wxEmptyString;
+	m_CliVirtualPath = wxEmptyString;
 	m_CliFormat = wxEmptyString;
 	m_CliLogFile = m_ShellLogFile;
 	m_CliQuiet = m_ShellQuiet;
@@ -2272,11 +2352,20 @@ int CVvvApp::CliExport() {
 		separator = wxT("\t");
 
 	// resolve the requested scope before creating or truncating the output
-	// file: a wrong volume or path must not destroy an existing file
+	// file: a wrong volume, path or virtual folder must not destroy an
+	// existing file
+	int64_t virtualFolderID = -1;
+	if( !m_CliVirtualPath.empty() ) {
+		virtualFolderID = FindVirtualFolderID( m_CliVirtualPath );
+		if( virtualFolderID < 0 ) {
+			CUtils::MsgStderr( _("The virtual folder was not found: ") + m_CliVirtualPath );
+			return 2;
+		}
+	}
 	int64_t volumeID = -1;	// -1: all volumes
 	int64_t folderID = -1;	// -1: the whole volume
 	wxString folderPath;	// relative to the volume, for the Path column
-	if( !m_CliVolumeName.empty() ) {
+	if( virtualFolderID < 0 && !m_CliVolumeName.empty() ) {
 		CVolumes vol;
 		vol.VolumeName = m_CliVolumeName;
 		volumeID = vol.GetIDFromName();
@@ -2317,11 +2406,19 @@ int CVvvApp::CliExport() {
 		*csvOutput << wxT("\uFEFF");
 	}
 
-	if( !m_CliNoHeaders )
-		WriteCsvLine( csvOutput, _("Volume") + separator + _("Path") + separator + _("Name") + separator
-			+ _("Size") + separator + _("Ext") + separator + _("Last modified") + separator + _("Description") );
+	if( !m_CliNoHeaders ) {
+		if( virtualFolderID >= 0 )
+			WriteCsvLine( csvOutput, _("Name") + separator + _("Size") + separator + _("Ext") + separator
+				+ _("Last modified") + separator + _("PhysicalPath") + separator + _("Description") );
+		else
+			WriteCsvLine( csvOutput, _("Volume") + separator + _("Path") + separator + _("Name") + separator
+				+ _("Size") + separator + _("Ext") + separator + _("Last modified") + separator + _("Description") );
+	}
 
-	if( volumeID < 0 ) {
+	if( virtualFolderID >= 0 ) {
+		ExportVirtualFolderRows( csvOutput, separator, virtualFolderID );
+	}
+	else if( volumeID < 0 ) {
 		// all volumes
 		CVolumes vol;
 		vol.DBStartQueryListVolumes();

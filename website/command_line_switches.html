@@ -110,7 +110,7 @@ rename  &lt;catalog&gt; &lt;old volume name&gt; &lt;new volume name&gt;
 info    &lt;catalog&gt; [volume name] [--format text|json|csv]
 list    &lt;catalog&gt; [volume name] [path] [-r] [--folders] [--no-files] [--plain] [--format text|json|csv]
 search  &lt;catalog&gt; &lt;text&gt; [--volume &lt;name&gt;] [--path &lt;folder&gt;] [--mode equal|starts-with|contains] [--format text|json|csv]
-export  &lt;catalog&gt; [volume name] [path] [--output &lt;file&gt;] [--separator &lt;sep&gt;] [--no-headers]
+export  &lt;catalog&gt; [volume name] [path] [--virtual &lt;folder&gt;] [--output &lt;file&gt;] [--separator &lt;sep&gt;] [--no-headers]
 backup  &lt;catalog&gt; &lt;backup file&gt;
 restore &lt;backup file&gt; &lt;catalog&gt;
 compact &lt;catalog&gt;
@@ -118,7 +118,7 @@ convert &lt;catalog&gt;
 shell   &lt;catalog&gt;
 </pre>
 <p>Global options: <b>-h, --help</b>, <b>--version</b>, <b>-s &lt;file&gt;</b> (portable settings file), <b>-d &lt;folder&gt;</b> (default folder for file dialogs), <b>--log &lt;file&gt;</b> (appends start and exit lines for scheduled runs) and <b>-q, --quiet</b> (suppresses success messages). Option values can be written as <b>-s "value"</b>, <b>-s:"value"</b> or <b>-s"value"</b>.</p>
-<p><b>list</b> and the shell's <b>ls</b> show size in bytes, modification time and path by default; <b>--plain</b> gives names (or full paths) only. <b>list</b>, <b>search</b> and <b>info</b> accept <b>--format text|json|csv</b> (text by default); json and csv use stable English field names (list rows: path, size, modified; info reports space as raw byte counts and the database version as a plain number). <b>search</b> matches file names with the GUI search box syntax (words OR'd, +required, -excluded, "quoted sentence"); folders are not matched. <b>export</b> writes the same columns as the GUI export; <b>--output</b> writes a UTF-8 file with a BOM for Excel (an existing file is overwritten after the volume and path have been checked).</p>
+<p><b>list</b> and the shell's <b>ls</b> show size in bytes, modification time and path by default; <b>--plain</b> gives names (or full paths) only. <b>list</b>, <b>search</b> and <b>info</b> accept <b>--format text|json|csv</b> (text by default); json and csv use stable English field names (list rows: path, size, modified; info reports space as raw byte counts and the database version as a plain number). <b>search</b> matches file names with the GUI search box syntax (words OR'd, +required, -excluded, "quoted sentence"); folders are not matched. <b>export</b> writes the same columns as the GUI export; <b>--virtual &lt;folder&gt;</b> exports a virtual folder (path with / between levels) with the GUI's virtual columns instead of a volume; <b>--output</b> writes a UTF-8 file with a BOM for Excel (an existing file is overwritten after the scope has been checked).</p>
 <p><b>shell</b> runs commands interactively against one open catalog (the catalog parameter is omitted): browse built-ins are <b>cd</b>, <b>ls [--plain]</b> and <b>pwd</b>; <b>exit</b> or <b>quit</b> leaves the shell. On Windows use <b>vvvc.exe</b> for interactive input.</p>
 <p>Exit codes: <b>0</b> success, <b>1</b> command-line error, <b>2</b> operation failed, <b>3</b> unexpected error. Errors go to stderr. If a remote Firebird server is configured in Options, the catalog name given on the command line is a server-side path or alias, not a path on this computer.</p>
 <p>Examples:</p>

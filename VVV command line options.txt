@@ -58,9 +58,10 @@ including --format text|json|csv on list, search and info.
           [--mode equal|starts-with|contains] [--format text|json|csv]
           Searches file names with the GUI search box syntax. Folders are
           not matched; only files are listed.
-  export  <catalog> [volume name] [path] [--output <file>]
-          [--separator <sep>] [--no-headers]
-          Exports the catalog, a volume or a folder to CSV.
+  export  <catalog> [volume name] [path] [--virtual <folder>]
+          [--output <file>] [--separator <sep>] [--no-headers]
+          Exports the catalog, a volume or a folder to CSV. --virtual exports
+          a virtual folder (folder path with / between levels).
   backup  <catalog> <backup file>
           Backs up the catalog (refuses to overwrite an existing file).
   restore <backup file> <catalog>

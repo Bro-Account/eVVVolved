@@ -219,6 +219,7 @@ private:
 	bool m_CliNoHeaders;
 	wxString m_CliBackupFile;
 	wxString m_CliTargetFile;
+	wxString m_CliVirtualPath;	// virtual folder path for export --virtual
 	wxString m_CliFormat;	// text (default), json or csv
 	wxString m_CliLogFile;
 	bool m_CliQuiet;	// true: no success messages

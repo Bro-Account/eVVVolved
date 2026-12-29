@@ -258,7 +258,8 @@ show size, modification time and path by default (`--plain` gives names or
 paths only); `--format text|json|csv` is available for `list`, `search` and
 `info` (`info` reports space as raw byte counts), `-q` suppresses success
 messages, and `--log <file>` appends start
-and exit lines for scheduled runs. `-s <file.ini>` uses a portable settings
+and exit lines for scheduled runs. `export --virtual <folder>` exports a
+virtual folder (path with `/` between levels). `-s <file.ini>` uses a portable settings
 file instead of the registry and `-d <folder>` sets the default folder for
 file dialogs. See the shipped help page "Command line switches" for the
 complete reference.
