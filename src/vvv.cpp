@@ -176,12 +176,34 @@ static wxString DefaultVolumeName( const wxString& path ) {
 	return name;
 }
 
+// the directory the program was started from: on macOS OnInit switches the
+// working directory to the app folder, so relative command line paths must be
+// resolved against the startup directory instead
+static wxString g_startupDir;
+
+static wxString CliWorkingDirectory() {
+	if( !g_startupDir.empty() && wxGetCwd() != g_startupDir )
+		return g_startupDir;
+	return wxGetCwd();
+}
+
+// resolves a relative command line file path against the directory the
+// program was started from; when the working directory has not changed the
+// typed path is returned as it is
+static wxString ResolveCliPath( const wxString& path ) {
+	if( path.empty() || wxIsAbsolutePath( path ) || g_startupDir.empty() || wxGetCwd() == g_startupDir )
+		return path;
+	wxFileName fn( path );
+	fn.MakeAbsolute( g_startupDir );
+	return fn.GetFullPath();
+}
+
 // makes a volume path absolute relative to the current directory and resolves
 // "." and "..": the path is stored in the catalog, so it must not depend on
 // the working directory of the command that cataloged or updated the volume
 static wxString NormalizeVolumePath( const wxString& path ) {
 	wxFileName fn = wxFileName::DirName( path );
-	if( !fn.MakeAbsolute( wxGetCwd() ) )
+	if( !fn.MakeAbsolute( CliWorkingDirectory() ) )
 		return path;
 	wxString full = fn.GetFullPath();
 	const wxString sep = wxFileName::GetPathSeparator();
@@ -405,18 +427,31 @@ private:
 	CCliRowWriter* m_rows;
 };
 
-// prints name/value pairs as two CSV columns or as one JSON object
-static void PrintNameValueRows( const wxString& format, const std::vector<std::pair<wxString, wxString> >& rows ) {
+// prints name/value pairs as two CSV columns or as one JSON object; numeric
+// values are written as numbers
+static void PrintNameValueRows( const wxString& format, const std::vector<std::pair<wxString, CCliValue> >& rows ) {
 	if( format == wxT("csv") ) {
 		CUtils::MsgStdout( FormatStringForCSV( wxT("name") ) + wxT(",") + FormatStringForCSV( wxT("value") ) );
-		for( size_t i = 0; i < rows.size(); i++ )
-			CUtils::MsgStdout( FormatStringForCSV( rows[i].first ) + wxT(",") + FormatStringForCSV( rows[i].second ) );
+		for( size_t i = 0; i < rows.size(); i++ ) {
+			wxString line = FormatStringForCSV( rows[i].first ) + wxT(",");
+			if( rows[i].second.kind == CCliValue::text )
+				line += FormatStringForCSV( rows[i].second.value );
+			else if( rows[i].second.kind == CCliValue::number )
+				line += rows[i].second.value;
+			CUtils::MsgStdout( line );
+		}
 	}
 	else if( format == wxT("json") ) {
 		wxString obj = wxT("{");
 		for( size_t i = 0; i < rows.size(); i++ ) {
 			if( i > 0 ) obj += wxT(", ");
-			obj += wxT("\"") + rows[i].first + wxT("\": \"") + JsonEscape( rows[i].second ) + wxT("\"");
+			obj += wxT("\"") + rows[i].first + wxT("\": ");
+			if( rows[i].second.kind == CCliValue::text )
+				obj += wxT("\"") + JsonEscape( rows[i].second.value ) + wxT("\"");
+			else if( rows[i].second.kind == CCliValue::number )
+				obj += rows[i].second.value;
+			else
+				obj += wxT("null");
 		}
 		obj += wxT("}");
 		CUtils::MsgStdout( obj );
@@ -750,6 +785,7 @@ void CVvvApp::Init()
 
 bool CVvvApp::OnInit()
 {    
+	g_startupDir = wxGetCwd();
 
 #ifdef __WXMAC__
 	// in OSX we cannot know which will be the current working directory (depends on how we started the program)
@@ -1285,7 +1321,7 @@ int CVvvApp::RunCliCommand() {
 	// scheduled runs keep a log of what ran and how it ended; the log file is
 	// saved here because a shell changes m_CliLogFile for its single lines
 	const wxString commandName = CommandName( m_CliCommand );
-	const wxString logFile = m_CliLogFile;
+	const wxString logFile = ResolveCliPath( m_CliLogFile );
 	AppendLogLine( logFile, wxDateTime::Now().FormatISOCombined( ' ' ) + wxT(" ") + commandName + wxT(": start") );
 
 	int exitCode;
@@ -1315,6 +1351,11 @@ int CVvvApp::RunCliCommand() {
 }
 
 int CVvvApp::ExecuteCliCommand() {
+	// resolve relative file paths against the directory the command was
+	// started from (on macOS the working directory is the app folder)
+	m_CliBackupFile = ResolveCliPath( m_CliBackupFile );
+	m_CliTargetFile = ResolveCliPath( m_CliTargetFile );
+	m_CliOutputFile = ResolveCliPath( m_CliOutputFile );
 	if( m_CliCommand == cliRestore ) {
 		// restore creates the catalog: no database is open
 		return CliRestore();
@@ -1328,6 +1369,10 @@ int CVvvApp::ExecuteCliCommand() {
 	// open failure is reported and logged with the command's exit code
 	if( CBaseDB::GetDatabase() == NULL ) {
 		m_ConnectionData.LoadFromConfig();
+		// a remote server catalog name is a server-side path or alias and
+		// must not be resolved on this computer
+		if( !m_ConnectionData.connectToServer )
+			m_CatalogName = ResolveCliPath( m_CatalogName );
 		if( !OpenCatalogHeadless( m_CatalogName ) )
 			return 2;
 	}
@@ -2102,13 +2147,13 @@ static void PrintInfoLines( const std::vector<std::pair<wxString, wxString> >& l
 int CVvvApp::CliInfo() {
 	// key: the stable english name used by the machine formats
 	// label: the translated name shown by the text format
-	// machineValue: the value used by json and csv when it differs from the
-	// human-readable text value (empty means the same as value)
+	// value: the text format value; machine: the json/csv value (numeric
+	// fields are written as numbers)
 	struct InfoLine {
 		wxString key;
 		wxString label;
 		wxString value;
-		wxString machineValue;
+		CCliValue machine;
 	};
 	std::vector<InfoLine> lines;
 	if( m_CliVolumeName.empty() ) {
@@ -2123,11 +2168,11 @@ int CVvvApp::CliInfo() {
 		}
 		const int dbVersion = db->GetDatabaseVersion();
 		const int expectedVersion = CUtils::GetExpectedDatabaseVersion();
-		lines.push_back( InfoLine{ wxT("catalog"), _("Catalog"), db->GetDatabaseName(), wxEmptyString } );
+		lines.push_back( InfoLine{ wxT("catalog"), _("Catalog"), db->GetDatabaseName(), CCliValue::Text( db->GetDatabaseName() ) } );
 		lines.push_back( InfoLine{ wxT("databaseVersion"), _("Database version"),
 			CUtils::long2string( dbVersion ) + wxT(" (") + _("expected") + wxT(": ") + CUtils::long2string( expectedVersion ) + wxT(")"),
-			CUtils::long2string( dbVersion ) } );
-		lines.push_back( InfoLine{ wxT("volumes"), _("Volumes"), CUtils::long2string( volumeCount ), wxEmptyString } );
+			CCliValue::Number( CUtils::long2string( dbVersion ) ) } );
+		lines.push_back( InfoLine{ wxT("volumes"), _("Volumes"), CUtils::long2string( volumeCount ), CCliValue::Number( CUtils::long2string( volumeCount ) ) } );
 	}
 	else {
 		// information about one volume
@@ -2139,24 +2184,26 @@ int CVvvApp::CliInfo() {
 			return 2;
 		}
 		CVolumes volume( volumeID );
-		lines.push_back( InfoLine{ wxT("id"), _("ID"), CUtils::long2string( volumeID ), wxEmptyString } );
-		lines.push_back( InfoLine{ wxT("name"), _("Name"), volume.VolumeName, wxEmptyString } );
-		lines.push_back( InfoLine{ wxT("path"), _("Path"), volume.PhysicalPath, wxEmptyString } );
-		lines.push_back( InfoLine{ wxT("description"), _("Description"), volume.VolumeDescription, wxEmptyString } );
-		lines.push_back( InfoLine{ wxT("cataloged"), _("Cataloged"), volume.CatalogDate.IsValid() ? volume.CatalogDate.FormatISOCombined( ' ' ) : wxString( wxT("-") ), wxEmptyString } );
-		lines.push_back( InfoLine{ wxT("lastUpdate"), _("Last update"), volume.LastUpdateDate.IsValid() ? volume.LastUpdateDate.FormatISOCombined( ' ' ) : wxString( wxT("-") ), wxEmptyString } );
+		lines.push_back( InfoLine{ wxT("id"), _("ID"), CUtils::long2string( volumeID ), CCliValue::Number( CUtils::long2string( volumeID ) ) } );
+		lines.push_back( InfoLine{ wxT("name"), _("Name"), volume.VolumeName, CCliValue::Text( volume.VolumeName ) } );
+		lines.push_back( InfoLine{ wxT("path"), _("Path"), volume.PhysicalPath, CCliValue::Text( volume.PhysicalPath ) } );
+		lines.push_back( InfoLine{ wxT("description"), _("Description"), volume.VolumeDescription, CCliValue::Text( volume.VolumeDescription ) } );
+		const wxString cataloged = volume.CatalogDate.IsValid() ? volume.CatalogDate.FormatISOCombined( ' ' ) : wxString( wxT("-") );
+		const wxString lastUpdate = volume.LastUpdateDate.IsValid() ? volume.LastUpdateDate.FormatISOCombined( ' ' ) : wxString( wxT("-") );
+		lines.push_back( InfoLine{ wxT("cataloged"), _("Cataloged"), cataloged, CCliValue::Text( cataloged ) } );
+		lines.push_back( InfoLine{ wxT("lastUpdate"), _("Last update"), lastUpdate, CCliValue::Text( lastUpdate ) } );
 		if( volume.HasSpaceInfo() ) {
 			// the machine formats get the exact byte counts, not the human
 			// readable text whose separators depend on the locale
-			lines.push_back( InfoLine{ wxT("totalSpaceBytes"), _("Total space"), CUtils::HumanReadableFileSize( volume.TotalSpace ), volume.TotalSpace.ToString() } );
-			lines.push_back( InfoLine{ wxT("freeSpaceBytes"), _("Free space"), CUtils::HumanReadableFileSize( volume.FreeSpace ), volume.FreeSpace.ToString() } );
+			lines.push_back( InfoLine{ wxT("totalSpaceBytes"), _("Total space"), CUtils::HumanReadableFileSize( volume.TotalSpace ), CCliValue::Number( volume.TotalSpace.ToString() ) } );
+			lines.push_back( InfoLine{ wxT("freeSpaceBytes"), _("Free space"), CUtils::HumanReadableFileSize( volume.FreeSpace ), CCliValue::Number( volume.FreeSpace.ToString() ) } );
 		}
 	}
 
 	if( m_CliFormat == wxT("json") || m_CliFormat == wxT("csv") ) {
-		std::vector<std::pair<wxString, wxString> > rows;
+		std::vector<std::pair<wxString, CCliValue> > rows;
 		for( size_t i = 0; i < lines.size(); i++ )
-			rows.push_back( std::make_pair( lines[i].key, lines[i].machineValue.empty() ? lines[i].value : lines[i].machineValue ) );
+			rows.push_back( std::make_pair( lines[i].key, lines[i].machine ) );
 		PrintNameValueRows( m_CliFormat, rows );
 	}
 	else {
@@ -2234,8 +2281,14 @@ int CVvvApp::CliList() {
 		keys.push_back( wxT("path") );
 		keys.push_back( wxT("lastChange") );
 		CCliRowWriter writer( m_CliFormat, keys );
-		for( size_t i = 0; i < rows.size(); i++ )
-			writer.WriteRow( rows[i] );
+		for( size_t i = 0; i < rows.size(); i++ ) {
+			std::vector<CCliValue> values;
+			values.push_back( CCliValue::Number( rows[i][0] ) );
+			values.push_back( CCliValue::Text( rows[i][1] ) );
+			values.push_back( CCliValue::Text( rows[i][2] ) );
+			values.push_back( CCliValue::Text( rows[i][3] ) );
+			writer.WriteRow( values );
+		}
 	}
 	else if( m_CliPlain ) {
 		for( size_t i = 0; i < rows.size(); i++ )

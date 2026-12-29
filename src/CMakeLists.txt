@@ -521,4 +521,16 @@ if( BUILD_TESTING )
     set_tests_properties( vvv_data_layer PROPERTIES ENVIRONMENT_MODIFICATION
         "PATH=path_list_prepend:${VVV_FIREBIRD_ROOT}/lib;FIREBIRD=set:${VVV_FIREBIRD_ROOT}" )
   endif()
+
+  # Command line smoke test with the Windows console executable.
+  if( WIN32 AND TARGET vvvc )
+    add_test( NAME vvv_cli
+        COMMAND ${CMAKE_COMMAND}
+            -DVVVC=$<TARGET_FILE:vvvc>
+            -DTEMPLATE=${PROJECT_SOURCE_DIR}/VVV.fbk
+            -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/cli_test
+            -P ${PROJECT_SOURCE_DIR}/tests/test_cli.cmake )
+    set_tests_properties( vvv_cli PROPERTIES ENVIRONMENT_MODIFICATION
+        "PATH=path_list_prepend:${wxWidgets_LIB_DIR};PATH=path_list_prepend:${VVV_FIREBIRD_ROOT};FIREBIRD=set:${VVV_FIREBIRD_ROOT}" )
+  endif()
 endif()
