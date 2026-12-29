@@ -93,88 +93,42 @@ to build VVV</a></li>
 </div>
 <!-- end #sidebar --> </div>
 <div id="left">
-<div>Note: these information are for advanced users. You need them to use VVV in 
-	particular ways but are usually not needed by most users.<p>&nbsp;</p>
-	<p>It is possible to pass the name of a catalog file to the command line.</p>
-	<p>&nbsp;</p>
-	<p>For example: vvv &quot;C:\My Catalogs\My Catalog.vvv&quot;</p>
-	<p>&nbsp;</p>
-	<p>VVV can be invoked from the command line using switches and options that 
-	make it possible to use VVV as a portable application or to update a volume 
-	in batch mode, without user input.</p>
-	<p>&nbsp;</p>
-	<p>Option values can be specified in three ways: </p>
-	<p>&nbsp;</p>
-	<ul>
-		<li>vvv -s &quot;option value&quot; </li>
-		<li>vvv -s:&quot;option value&quot; </li>
-		<li>vvv -s&quot;option value&quot;</li>
-	</ul>
-<p>&nbsp;</p>
+<div>
+<p>Note: these information are for advanced users. You need them to use VVV in particular ways but are usually not needed by most users.</p>
+<p>On Windows there are two executables with identical commands: <b>vvv.exe</b> (graphical interface, no console) and <b>vvvc.exe</b> (console application). Use <b>vvvc.exe</b> from scripts and for the interactive shell. On Linux and macOS the single <b>vvv</b> executable serves both.</p>
+<p>Without a command the program starts the graphical interface; pass the name of a catalog file to open it:</p>
+<p>vvv "C:\My Catalogs\My Catalog.vvv"</p>
 </div>
 <div>
-<h2><b>VVV as a portable application</b></h2>
-<p>&nbsp;</p>
-It is possible to run VVV as a portable application, for example from an USB 
-memory stick without installing it in the computer and without leaving any trace 
-in the computer. The options to use the program as a portable application are 
-the following:<br />
-<p><b>-s &lt;file name&gt;</b></p>
-<p>&nbsp;</p>
-<p>specifies the name of a file used to store the program&#39;s settings. Note that 
-it is a full file name, not a path to a folder. The file name can be relative to 
-the program&#39;s executable location or it can be absolute.<br />
-</p>
-<p>Without this option the settings would be stored in the computer, using the 
-Registry under Windows and files under other operating systems. With this option 
-settings are always stored in a file, and you can store that file in the USB 
-stick.</p>
-<p>&nbsp;</p>
-<p>So for example you can use one of the following command lines:</p>
-<p></p>
-<ul>
-	<li>vvv -s &quot;..\DataSettings\VVV Settings File.txt&quot; </li>
-	<li>vvv -s:&quot;..\DataSettings\VVV Settings File.txt&quot; </li>
-	<li>vvv -s&quot;..\DataSettings\VVV Settings File.txt&quot;</li>
-</ul>
-<p>&nbsp;</p>
-<P>
-
-<B>-d &lt;folder name&gt;</B><P>
-
-&nbsp;<P>
-
-specifies the default folder when creating a new catalog. If relative it is relative to the  program's executable location. Without this option the default would be the <B>Documents</B> folder of the user, which has no use for a portable application.
-
-<p>&nbsp;</p>
-<h2><b>How to batch-update a volume</b></h2>
-<p>&nbsp;</p>
-These options are used to run the program from the command line instead of 
-running it as a GUI application. They can be used to update volumes from the 
-command line.<br />
-<p><b>-v &lt;volume name&gt;</b></p>
-<p>&nbsp;</p>
-<p>specifies a volume name to be processed. &lt;volume name&gt; is a string.</p>
-<p>&nbsp;</p>
-<p><b>-vp &lt;volume path&gt;</b></p>
-<p>&nbsp;</p>
-<p>specifies the path of the volume to be processed in the file system. If 
-relative it is relative to the program&#39;s executable location.</p>
-<p>&nbsp;</p>
-<p><b>-u</b></p>
-<p>&nbsp;</p>
-<p>update the volume. This switch causes VVV to run in command line mode instead 
-of showing a GUI.<br />
-When using this switch you always need to pass a catalog name and a volume path 
-in the command line.<br />
-The program will not reopen the last used catalog, since it might change.</p>
-<p>&nbsp;</p>
-<p>So to update a volume in batch mode you must use all the three switches above 
-and supply a catalog name.</p>
-<p>For example: vvv -u -v:&quot;Ever changing volume&quot; -vp:&quot;D:\&quot; 
-&quot;C:\Catalogs\MyCatalog.vvv&quot; </p>
-<p>&nbsp;</p>
-<p>
+<h2><b>Commands</b></h2>
+<p>The first parameter is a command; most commands take the catalog name next. <b>&lt;command&gt; -h</b> shows detailed help for one command.</p>
+<pre>
+update  &lt;catalog&gt; &lt;volume name&gt; &lt;volume path&gt; [--no-audio]
+catalog &lt;catalog&gt; &lt;volume path&gt; [--name &lt;volume name&gt;] [--no-audio]
+remove  &lt;catalog&gt; &lt;volume name&gt;
+rename  &lt;catalog&gt; &lt;old volume name&gt; &lt;new volume name&gt;
+info    &lt;catalog&gt; [volume name] [--format text|json|csv]
+list    &lt;catalog&gt; [volume name] [path] [-r] [--folders] [--no-files] [--format text|json|csv]
+search  &lt;catalog&gt; &lt;text&gt; [--volume &lt;name&gt;] [--path &lt;folder&gt;] [--mode equal|starts-with|contains] [--format text|json|csv]
+export  &lt;catalog&gt; [volume name] [path] [--output &lt;file&gt;] [--separator &lt;sep&gt;] [--no-headers]
+backup  &lt;catalog&gt; &lt;backup file&gt;
+restore &lt;backup file&gt; &lt;catalog&gt;
+compact &lt;catalog&gt;
+convert &lt;catalog&gt;
+shell   &lt;catalog&gt;
+</pre>
+<p>Global options: <b>-h, --help</b>, <b>--version</b>, <b>-s &lt;file&gt;</b> (portable settings file), <b>-d &lt;folder&gt;</b> (default folder for file dialogs), <b>--log &lt;file&gt;</b> (appends start and exit lines for scheduled runs) and <b>-q, --quiet</b> (suppresses success messages). Option values can be written as <b>-s "value"</b>, <b>-s:"value"</b> or <b>-s"value"</b>.</p>
+<p><b>list</b>, <b>search</b> and <b>info</b> accept <b>--format text|json|csv</b> (text by default); json and csv use stable English field names (info reports space as raw byte counts and the database version as a plain number). <b>search</b> matches file names with the GUI search box syntax (words OR'd, +required, -excluded, "quoted sentence"); folders are not matched. <b>export</b> writes the same columns as the GUI export; <b>--output</b> writes a UTF-8 file with a BOM for Excel (an existing file is overwritten after the volume and path have been checked).</p>
+<p><b>shell</b> runs commands interactively against one open catalog (the catalog parameter is omitted): browse built-ins are <b>cd</b>, <b>ls</b> and <b>pwd</b>; <b>exit</b> or <b>quit</b> leaves the shell. On Windows use <b>vvvc.exe</b> for interactive input.</p>
+<p>Exit codes: <b>0</b> success, <b>1</b> command-line error, <b>2</b> operation failed, <b>3</b> unexpected error. Errors go to stderr. If a remote Firebird server is configured in Options, the catalog name given on the command line is a server-side path or alias, not a path on this computer.</p>
+<p>Examples:</p>
+<pre>
+vvvc catalog "C:\Catalogs\MyCatalog.vvv" "D:\" --name "Backup D"
+vvvc update  "C:\Catalogs\MyCatalog.vvv" "Backup D" "D:\"
+vvvc search  "C:\Catalogs\MyCatalog.vvv" "+invoice -draft" --mode contains --format json
+vvvc export  "C:\Catalogs\MyCatalog.vvv" "Backup D" --output "D:\report.csv"
+vvvc shell   "C:\Catalogs\MyCatalog.vvv"
+</pre><p>
 <a href="http://sourceforge.net/projects/vvvapp"><img src="http://sflogo.sourceforge.net/sflogo.php?group_id=185801&amp;type=10" width="80" height="15" alt="Get VVV (Virtual Volumes View) at SourceForge.net. Fast, secure and Free Open Source software downloads" /></a></p>
 </div>
 </div>

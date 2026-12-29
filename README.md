@@ -235,18 +235,31 @@ bundle or macOS. The macOS release/signing workflow lives in
 
 ## Command-line mode
 
-`vvv.exe` can update a volume without opening the GUI, which is useful for
-scheduled re-scans:
+On Windows `vvvc.exe` is the console companion of `vvv.exe` (same commands,
+but `cmd.exe` waits for it, shows its output and returns its exit code); on
+Linux and macOS the single `vvv` executable serves both. Without a command
+the graphical interface starts; a catalog name alone opens it in the GUI.
+Commands are script-friendly, with UTF-8 output and exit codes 0 (success),
+1 (command-line error), 2 (operation failed) and 3 (unexpected error):
 
 ```powershell
-vvv.exe "D:\Catalogs\Storage.vvv" -u -v "Storage" -vp "R:\"
+vvvc catalog "D:\Catalogs\Storage.vvv" "D:\" --name "Storage"
+vvvc update  "D:\Catalogs\Storage.vvv" "Storage" "D:\"
+vvvc list    "D:\Catalogs\Storage.vvv" "Storage" --format json
+vvvc search  "D:\Catalogs\Storage.vvv" "+invoice -draft" --mode contains
+vvvc export  "D:\Catalogs\Storage.vvv" "Storage" --output "D:\report.csv"
+vvvc shell   "D:\Catalogs\Storage.vvv"
 ```
 
-`-v` is the volume name as stored in the catalog, `-vp` the path to scan.
-`-s <file.ini>` uses a portable settings file instead of the registry, and
-`-d <folder>` sets the default folder for new catalogs. The process exits
-with 0 on success and writes errors to `stderr`. There is currently no
-command-line mode for creating a catalog or adding a volume.
+Available commands: `update`, `catalog`, `remove`, `rename`, `info`, `list`,
+`search`, `export`, `backup`, `restore`, `compact`, `convert` and `shell`.
+`<command> -h` shows the details of one command. `--format text|json|csv` is
+available for `list`, `search` and `info` (`info` reports space as raw byte
+counts), `-q` suppresses success messages, and `--log <file>` appends start
+and exit lines for scheduled runs. `-s <file.ini>` uses a portable settings
+file instead of the registry and `-d <folder>` sets the default folder for
+file dialogs. See the shipped help page "Command line switches" for the
+complete reference.
 
 ## Known issues
 

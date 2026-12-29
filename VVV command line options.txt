@@ -46,20 +46,23 @@ including --format text|json|csv on list, search and info.
   rename  <catalog> <old volume name> <new volume name>
           Renames a volume.
   info    <catalog> [volume name] [--format text|json|csv]
-          Shows catalog or volume information.
+          Shows catalog or volume information. In json/csv the database
+          version is a plain number and the space values are byte counts
+          (totalSpaceBytes, freeSpaceBytes).
   list    <catalog> [volume name] [path] [-r] [--folders] [--no-files]
           [--format text|json|csv]
           Lists volumes, or the content of a volume folder.
   search  <catalog> <text> [--volume <name>] [--path <folder>]
           [--mode equal|starts-with|contains] [--format text|json|csv]
-          Searches file names with the GUI search box syntax.
+          Searches file names with the GUI search box syntax. Folders are
+          not matched; only files are listed.
   export  <catalog> [volume name] [path] [--output <file>]
           [--separator <sep>] [--no-headers]
           Exports the catalog, a volume or a folder to CSV.
   backup  <catalog> <backup file>
           Backs up the catalog (refuses to overwrite an existing file).
   restore <backup file> <catalog>
-          Restores a backup into a new catalog (must not exist yet).
+          Restores a backup into a new local catalog (must not exist yet).
   compact <catalog>
           Rebuilds the catalog to reclaim unused space.
   convert <catalog>
