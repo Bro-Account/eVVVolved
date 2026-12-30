@@ -61,6 +61,7 @@
 ////@end forward declarations
 
 class wxCmdLineParser;
+class wxAppTraits;
 
 /*!
  * Control identifiers
@@ -87,6 +88,10 @@ public:
 
     /// Initialises the application
     virtual bool OnInit();
+
+	// skip GTK/GUI initialization for command line invocations on wxGTK
+	virtual bool Initialize( int& argc, wxChar **argv );
+	virtual void CleanUp();
 
 	// derived to add exception handling
 	virtual int OnRun();
@@ -152,6 +157,10 @@ private:
 
 	// maps a command word to the command, cliNoCommand if it is not a command
 	static CliCommand CommandFromName( const wxString& name );
+	// true when the raw arguments select a command line invocation (no GUI)
+	static bool IsCliInvocation( int argc, wxChar **argv );
+	// use console traits in headless CLI runs so wxWidgets never touches GTK
+	virtual wxAppTraits *CreateTraits() override;
 	// detailed help for one command, or an empty string if none
 	static wxString CommandHelp( CliCommand cmd );
 	// the command word, for the log file
@@ -244,6 +253,9 @@ private:
 	// exit with this code instead
 	int m_CliEarlyExitCode;
 
+
+	// true when wxGTK skipped the GUI initialization for a command line run
+	bool m_headlessCli;
 
 	// help controller
 	wxHtmlHelpController *m_HelpController;

@@ -59,6 +59,7 @@
 #include "wx/tokenzr.h"
 #include "wx/wfstream.h"
 #include "wx/txtstrm.h"
+#include "wx/apptrait.h"
 #include "wx/filename.h"
 #include "wx/filefn.h"
 #include "wx/dir.h"
@@ -116,8 +117,9 @@ static void EnableConsoleUtf8() {
  */
 
 ////@begin implement app
-#if defined(__WXMSW__) && defined(VVV_CONSOLE_ENTRY)
-// vvvc.cpp supplies main() and calls wxEntry()
+#if ( defined(__WXMSW__) && defined(VVV_CONSOLE_ENTRY) ) || defined(__WXGTK__)
+// vvvc.cpp supplies main() on Windows; on wxGTK the main() at the bottom of
+// this file decodes the UTF-8 command line and calls wxEntry()
 DECLARE_APP( CVvvApp )
 IMPLEMENT_APP_NO_MAIN( CVvvApp )
 #else
@@ -150,7 +152,7 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 	{ wxCMD_LINE_OPTION, "s", "settings", "uses this INI file to store the settings instead of the default location", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, "d", "data-folder", "default folder for the file dialogs", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_SWITCH, NULL, "no-audio", "does not catalog audio metadata (catalog and update commands)", wxCMD_LINE_VAL_NONE, 0 },
-	{ wxCMD_LINE_OPTION, NULL, "name", "volume name for the catalog command (default: the volume label)", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_OPTION, NULL, "volume-name", "volume name for the catalog command (default: the volume label)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_SWITCH, "r", "recursive", "lists the content of subfolders too (list command)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_SWITCH, NULL, "folders", "lists folders too, with a trailing separator (list command)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_SWITCH, NULL, "no-files", "lists only folders (list command)", wxCMD_LINE_VAL_NONE, 0 },
@@ -160,7 +162,7 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 	{ wxCMD_LINE_OPTION, NULL, "mode", "search mode: equal, starts-with or contains (search command, default: contains)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "virtual", "virtual folder path to export, separated by / (export command)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "output", "writes to this file instead of the standard output (export command)", wxCMD_LINE_VAL_STRING, 0 },
-	{ wxCMD_LINE_OPTION, NULL, "separator", "field separator, \"tab\" for a TAB (export command, default: \",\")", wxCMD_LINE_VAL_STRING, 0 },
+	{ wxCMD_LINE_OPTION, NULL, "separator", "field separator: \",\", \"tab\" or \"|\" (export command, default: \",\")", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_SWITCH, NULL, "no-headers", "does not write the column headers (export command)", wxCMD_LINE_VAL_NONE, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "format", "output format: text, json or csv (list, search and info commands)", wxCMD_LINE_VAL_STRING, 0 },
 	{ wxCMD_LINE_OPTION, NULL, "log", "appends a log of the command (start, end, exit code) to this file", wxCMD_LINE_VAL_STRING, 0 },
@@ -169,7 +171,184 @@ static const wxCmdLineEntryDesc g_cmdLineDesc[] =
 	{ wxCMD_LINE_NONE }
 };
 
+// The raw command line scan below runs before the wxCmdLineParser exists: the
+// wxGTK entry point uses it to decide whether GTK must be initialized at all,
+// and the early exit logging uses it to find --log before parsing can fail.
+struct RawCliScan {
+	std::vector<wxString> positionals;
+	wxString logFile;
+	bool hasCommandOnlyOption = false;
+	bool hasHelp = false;
+	bool hasVersion = false;
+	bool error = false;
+};
 
+static const wxCmdLineEntryDesc* FindCliOptionLong( const wxString& name ) {
+	for( const wxCmdLineEntryDesc* d = g_cmdLineDesc; d->kind != wxCMD_LINE_NONE; ++d ) {
+		if( d->kind != wxCMD_LINE_OPTION && d->kind != wxCMD_LINE_SWITCH )
+			continue;
+		if( d->longName != NULL && name == wxString( d->longName ) )
+			return d;
+	}
+	return NULL;
+}
+
+static const wxCmdLineEntryDesc* FindCliOptionShort( wxChar name ) {
+	for( const wxCmdLineEntryDesc* d = g_cmdLineDesc; d->kind != wxCMD_LINE_NONE; ++d ) {
+		if( d->kind != wxCMD_LINE_OPTION && d->kind != wxCMD_LINE_SWITCH )
+			continue;
+		if( d->shortName != NULL && d->shortName[0] == (char) name )
+			return d;
+	}
+	return NULL;
+}
+
+static bool IsCommandOnlyCliOption( const wxCmdLineEntryDesc* d ) {
+	if( d == NULL || d->longName == NULL )
+		return false;
+	const wxString name( d->longName );
+	// --log and --quiet are documented as global options: they may accompany
+	// the GUI catalog argument, so they do not make an invocation a command
+	return name == wxT("no-audio") || name == wxT("volume-name")
+		|| name == wxT("recursive") || name == wxT("folders")
+		|| name == wxT("no-files") || name == wxT("plain")
+		|| name == wxT("volume") || name == wxT("path") || name == wxT("mode")
+		|| name == wxT("virtual") || name == wxT("output")
+		|| name == wxT("separator") || name == wxT("no-headers")
+		|| name == wxT("format");
+}
+
+static RawCliScan ScanRawCliArgs( int argc, wxChar **argv ) {
+	RawCliScan scan;
+	bool endOfOptions = false;
+	for( int i = 1; i < argc; i++ ) {
+		const wxString arg = argv[i] != NULL ? wxString( argv[i] ) : wxString();
+		if( !endOfOptions && arg == wxT("--") ) {
+			endOfOptions = true;
+			continue;
+		}
+		if( !endOfOptions && arg.StartsWith( wxT("--") ) && arg.length() > 2 ) {
+			wxString rest = arg.Mid( 2 );
+			wxString name = rest;
+			wxString attached;
+			bool hasAttached = false;
+			int sep = rest.Find( '=' );
+			const int colon = rest.Find( ':' );
+			if( sep < 0 || ( colon >= 0 && colon < sep ) )
+				sep = colon;
+			if( sep >= 0 ) {
+				name = rest.Left( sep );
+				attached = rest.Mid( sep + 1 );
+				hasAttached = true;
+			}
+			const wxCmdLineEntryDesc* d = FindCliOptionLong( name );
+			if( d == NULL ) {
+				scan.error = true;
+				continue;
+			}
+			if( d->kind == wxCMD_LINE_OPTION ) {
+				if( !hasAttached ) {
+					if( i + 1 < argc )
+						attached = argv[++i] != NULL ? wxString( argv[i] ) : wxString();
+					else
+						scan.error = true;
+				}
+				if( name == wxT("log") )
+					scan.logFile = attached;
+			}
+			else {
+				if( hasAttached )
+					scan.error = true;
+				if( name == wxT("help") )
+					scan.hasHelp = true;
+				else if( name == wxT("version") )
+					scan.hasVersion = true;
+			}
+			if( IsCommandOnlyCliOption( d ) )
+				scan.hasCommandOnlyOption = true;
+			continue;
+		}
+		if( !endOfOptions && arg.StartsWith( wxT("-") ) && arg.length() > 1 ) {
+			const wxChar shortName = arg[1];
+			const wxCmdLineEntryDesc* d = FindCliOptionShort( shortName );
+			if( d == NULL ) {
+				scan.error = true;
+				continue;
+			}
+			wxString remainder = arg.Mid( 2 );
+			if( d->kind == wxCMD_LINE_OPTION ) {
+				if( remainder.empty() ) {
+					if( i + 1 < argc )
+						remainder = argv[++i] != NULL ? wxString( argv[i] ) : wxString();
+					else
+						scan.error = true;
+				}
+				else if( remainder[0] == ':' || remainder[0] == '=' )
+					remainder = remainder.Mid( 1 );
+			}
+			else {
+				if( !remainder.empty() )
+					scan.error = true;
+				if( shortName == 'h' )
+					scan.hasHelp = true;
+			}
+			if( IsCommandOnlyCliOption( d ) )
+				scan.hasCommandOnlyOption = true;
+			continue;
+		}
+		scan.positionals.push_back( arg );
+	}
+	return scan;
+}
+
+
+
+bool CVvvApp::IsCliInvocation( int argc, wxChar **argv ) {
+	const RawCliScan scan = ScanRawCliArgs( argc, argv );
+	if( scan.error || scan.hasHelp || scan.hasVersion )
+		return true;
+	if( !scan.positionals.empty() ) {
+		if( CommandFromName( scan.positionals[0] ) != cliNoCommand )
+			return true;
+		if( scan.positionals.size() > 1 )
+			return true;	// unknown command with arguments: report it as a CLI error
+	}
+	return scan.hasCommandOnlyOption;
+}
+
+bool CVvvApp::Initialize( int& argc, wxChar **argv ) {
+#ifdef __WXGTK__
+	// Command line invocations must not need an X11/Wayland display, and
+	// file names/arguments are UTF-8 bytes even when the process locale is C.
+	if( IsCliInvocation( argc, argv ) ) {
+		m_headlessCli = true;
+		wxSetEnv( wxT("G_FILENAME_ENCODING"), wxT("UTF-8") );
+		const bool result = wxAppConsole::Initialize( argc, argv );
+		wxConvCurrent = &wxConvUTF8;
+		wxConvFileName = &wxConvUTF8;
+		return result;
+	}
+#endif
+	return wxApp::Initialize( argc, argv );
+}
+
+void CVvvApp::CleanUp() {
+#ifdef __WXGTK__
+	if( m_headlessCli ) {
+		wxAppConsole::CleanUp();
+		return;
+	}
+#endif
+	wxApp::CleanUp();
+}
+
+wxAppTraits *CVvvApp::CreateTraits() {
+#ifdef __WXGTK__
+	if( m_headlessCli )
+		return new wxConsoleAppTraits;
+#endif
+	return wxApp::CreateTraits();
+}
 
 // default name for a new volume: the volume label on Windows, the last part
 // of the path elsewhere
@@ -775,6 +954,10 @@ static void ExportVolume( wxTextOutputStream* out, const wxString& separator, in
 }
 
 
+// appends a log line before the full definition used by RunCliCommand, so
+// early command line exits can be logged too
+static void AppendLogLine( const wxString& logFile, const wxString& text );
+
 /*!
  * Constructor for CVvvApp
  */
@@ -793,6 +976,8 @@ void CVvvApp::Init()
 ////@begin CVvvApp member initialisation
 ////@end CVvvApp member initialisation
 	mainWindow = NULL;
+	m_headlessCli = false;
+	m_HelpController = NULL;
 }
 /*!
  * Initialisation for CVvvApp
@@ -827,12 +1012,6 @@ bool CVvvApp::OnInit()
 	SetAppName(wxT("VVV"));
 	SetAppDisplayName(wxT("eVVVolved"));
 
-	// initialize help
-	wxFileSystem::AddHandler( new wxZipFSHandler );
-	m_HelpController = new wxHtmlHelpController( wxHF_TOOLBAR | wxHF_CONTENTS | wxHF_SEARCH | wxHF_BOOKMARKS | wxHF_PRINT );
-//	m_HelpController = new wxHelpController;
-	m_HelpController->Initialize( CUtils::GetHelpFileName() );
-
 	// parse the command line
 	m_CatalogName = wxEmptyString;
 	m_SettingsFileName = wxEmptyString;
@@ -861,6 +1040,28 @@ bool CVvvApp::OnInit()
 	m_ShellLogFile = wxEmptyString;
 	m_CliEarlyExitCode = -1;	// no early exit: start the GUI
 
+	const RawCliScan rawScan = ScanRawCliArgs( argc, argv );
+	CliCommand rawCliCommand = cliNoCommand;
+	for( size_t i = 0; i < rawScan.positionals.size(); i++ ) {
+		const CliCommand candidate = CommandFromName( rawScan.positionals[i] );
+		if( candidate != cliNoCommand ) {
+			rawCliCommand = candidate;
+			break;
+		}
+	}
+	const wxString earlyLogFile = ResolveCliPath( rawScan.logFile );
+	const wxString earlyCommandName = CommandName( rawCliCommand );
+	auto finishEarlyExit = [&]( int exitCode ) -> bool {
+		if( !earlyLogFile.empty() ) {
+			AppendLogLine( earlyLogFile, wxDateTime::Now().FormatISOCombined( ' ' )
+				+ wxT(" ") + earlyCommandName + wxT(": start") );
+			AppendLogLine( earlyLogFile, wxDateTime::Now().FormatISOCombined( ' ' )
+				+ wxT(" ") + earlyCommandName + wxT(": exit ") + CUtils::long2string( exitCode ) );
+		}
+		m_CliEarlyExitCode = exitCode;
+		return true;
+	};
+
 	// command line errors go to stderr: the default GUI message output would
 	// open a message box that a script can neither see nor close; the text is
 	// written as UTF-8 like the other command line output
@@ -871,7 +1072,7 @@ bool CVvvApp::OnInit()
 		"\nCommands (without a command the program starts with the graphical interface):\n"
 		"  update  <catalog> <volume name> <volume path>\n"
 		"          updates the content of a volume\n"
-		"  catalog <catalog> <volume path> [--name <volume name>]\n"
+		"  catalog <catalog> <volume path> [--volume-name <volume name>]\n"
 		"          adds a new volume to the catalog\n"
 		"  remove  <catalog> <volume name>\n"
 		"          removes a volume from the catalog (the files on disk are kept)\n"
@@ -907,24 +1108,20 @@ bool CVvvApp::OnInit()
 			const wxString cmdHelp = CommandHelp( CommandFromName( cmdParser.GetParam( i ) ) );
 			if( !cmdHelp.empty() ) {
 				CUtils::MsgStdout( cmdHelp );
-				m_CliEarlyExitCode = 0;
-				return true;
+				return finishEarlyExit( 0 );
 			}
 		}
 		CUtils::MsgStdout( cmdParser.GetUsageString() );
-		m_CliEarlyExitCode = 0;
-		return true;
+		return finishEarlyExit( 0 );
 	}
 	if( res > 0 ) {
 		CUtils::MsgStderr( _("An error happened while parsing the command line") );
 		CUtils::MsgStderr( cmdParser.GetUsageString() );
-		m_CliEarlyExitCode = 1;
-		return true;
+		return finishEarlyExit( 1 );
 	}
 	if( cmdParser.Found( wxT("version") ) ) {
 		CUtils::MsgStdout( CUtils::GetApplicationName() + wxT(" ") + CUtils::GetApplicationVersion() );
-		m_CliEarlyExitCode = 0;
-		return true;
+		return finishEarlyExit( 0 );
 	}
 	// "vvv <command> -h" prints the detailed help for that command without
 	// needing a catalog (wxCmdLineParser handles "-h" alone above)
@@ -933,8 +1130,7 @@ bool CVvvApp::OnInit()
 		const wxString cmdHelp = CommandHelp( cmd );
 		if( !cmdHelp.empty() && ( cmdParser.Found( wxT("help") ) || cmdParser.Found( wxT("h") ) ) ) {
 			CUtils::MsgStdout( cmdHelp );
-			m_CliEarlyExitCode = 0;
-			return true;
+			return finishEarlyExit( 0 );
 		}
 	}
 	{
@@ -954,13 +1150,23 @@ bool CVvvApp::OnInit()
 			if( paramCount > 1 ) {
 				CUtils::MsgStderr( _("Unknown command: ") + cmdParser.GetParam( 0 ) );
 				CUtils::MsgStderr( cmdParser.GetUsageString() );
-				m_CliEarlyExitCode = 1;
-				return true;
+				return finishEarlyExit( 1 );
 			}
 			// keep the name as typed: a server catalog is a server-side path
 			// or alias, and resolving it on this machine would be wrong
 			if( paramCount > 0 )
 				m_CatalogName = cmdParser.GetParam( 0 );
+			if( rawScan.hasCommandOnlyOption ) {
+				// the invocation was classified as a command line run: report
+				// the command option used without a command instead of
+				// silently opening the GUI
+				wxString paramError = ReadCommandParameters( cmdParser, cmdParser.GetParamCount() );
+				if( paramError.empty() )
+					paramError = _("The command line options can only be used with a command");
+				CUtils::MsgStderr( paramError );
+				CUtils::MsgStderr( cmdParser.GetUsageString() );
+				return finishEarlyExit( 1 );
+			}
 		}
 		else {
 			// the first parameter of most commands is the catalog to open;
@@ -976,8 +1182,7 @@ bool CVvvApp::OnInit()
 			if( !paramError.empty() ) {
 				CUtils::MsgStderr( paramError );
 				CUtils::MsgStderr( cmdParser.GetUsageString() );
-				m_CliEarlyExitCode = 1;
-				return true;
+				return finishEarlyExit( 1 );
 			}
 
 
@@ -1044,6 +1249,14 @@ bool CVvvApp::OnInit()
 	// m_locale.Init calls setlocale, which resets the console code page
 	EnableConsoleUtf8();
 #endif
+#ifdef __WXGTK__
+	if( m_headlessCli ) {
+		// wxLocale may reset the converters; command line runs always use
+		// UTF-8 for native file names and arguments
+		wxConvCurrent = &wxConvUTF8;
+		wxConvFileName = &wxConvUTF8;
+	}
+#endif
 
 
 	//	if( m_locale.Init(wxLANGUAGE_DEFAULT, wxLOCALE_LOAD_DEFAULT | wxLOCALE_CONV_ENCODING) ) {
@@ -1059,6 +1272,16 @@ bool CVvvApp::OnInit()
 	//		m_locale.AddCatalog( wxT("vvv") );
 	//	}
 	//}
+
+	if( m_CliEarlyExitCode >= 0 || m_CliCommand != cliNoCommand )
+		return true;	// no main window: OnRun runs the command or returns the early exit code
+
+	// GUI-only initialization happens after the headless return, so command
+	// line runs never touch the toolkit-specific GUI classes
+	wxFileSystem::AddHandler( new wxZipFSHandler );
+	m_HelpController = new wxHtmlHelpController( wxHF_TOOLBAR | wxHF_CONTENTS | wxHF_SEARCH | wxHF_BOOKMARKS | wxHF_PRINT );
+//	m_HelpController = new wxHelpController;
+	m_HelpController->Initialize( CUtils::GetHelpFileName() );
 
 #if wxUSE_XPM
 	wxImage::AddHandler(new wxXPMHandler);
@@ -1079,9 +1302,6 @@ bool CVvvApp::OnInit()
 	if( wxConfigBase::Get() != NULL )
 		wxConfigBase::Get()->Read( wxT("/Settings/Appearance"), &appearance, 0 );
 	CUtils::ApplyAppearance( (int) appearance );
-
-	if( m_CliCommand != cliNoCommand )
-		return true;	// no main window: OnRun runs the command headless
 
 	try {
         mainWindow = new CMainFrame( NULL, CMainFrame::ID_MAIN_FRAME );
@@ -1135,8 +1355,13 @@ int CVvvApp::OnExit()
 	}
 
 	delete m_HelpController;
+	m_HelpController = NULL;
 
 ////@begin CVvvApp cleanup
+#ifdef __WXGTK__
+	if( m_headlessCli )
+		return wxAppConsole::OnExit();
+#endif
 	return wxApp::OnExit();
 ////@end CVvvApp cleanup
 }
@@ -1240,7 +1465,7 @@ wxString CVvvApp::CommandHelp( CliCommand cmd ) {
 				"name in the catalog; the path is the location on disk. By default audio\n"
 				"metadata is cataloged; --no-audio skips it." ), prog.c_str() );
 		case cliCatalogVolume:
-			return wxString::Format( _( "Usage: %s catalog <catalog> <volume path> [--name <volume name>] [--no-audio]\n\n"
+			return wxString::Format( _( "Usage: %s catalog <catalog> <volume path> [--volume-name <volume name>] [--no-audio]\n\n"
 				"Adds a new volume to the catalog. The name defaults to the volume label\n"
 				"(Windows) or the last part of the path. --no-audio skips audio metadata." ), prog.c_str() );
 		case cliRemoveVolume:
@@ -1280,8 +1505,8 @@ wxString CVvvApp::CommandHelp( CliCommand cmd ) {
 				"the GUI's columns (volume, path, name, size, ext, date, description).\n"
 				"--virtual exports a virtual folder (folder path with / between levels)\n"
 				"with the GUI's virtual columns (name, size, ext, date, physical path,\n"
-				"description) instead of a physical volume. The separator defaults to ','\n"
-				"('tab' for a TAB); --output writes a file with a UTF-8 BOM for Excel\n"
+				"description) instead of a physical volume. The separator is ',' (the\n"
+				"default), 'tab' for a TAB or '|'; --output writes a file with a UTF-8 BOM for Excel\n"
 				"instead of stdout (an existing file is overwritten after the scope has\n"
 				"been checked)." ), prog.c_str(), prog.c_str() );
 		case cliBackup:
@@ -1517,13 +1742,13 @@ wxString CVvvApp::ReadCommandParameters( wxCmdLineParser& cmdParser, size_t para
 			paramIndex++;
 			break;
 		case cliCatalogVolume:
-			// <volume path>; the name is optional and comes from --name
+			// <volume path>; the name is optional and comes from --volume-name
 			if( paramCount > paramIndex )
 				m_CliVolumePath = cmdParser.GetParam( paramIndex );
 			paramIndex++;
 			{
 				wxString volumeName;
-				if( cmdParser.Found( wxT("name"), &volumeName ) )
+				if( cmdParser.Found( wxT("volume-name"), &volumeName ) )
 					m_CliVolumeName = volumeName;
 			}
 			break;
@@ -1644,6 +1869,10 @@ wxString CVvvApp::ReadCommandParameters( wxCmdLineParser& cmdParser, size_t para
 		&& ( cmdParser.Found( wxT("output") ) || cmdParser.Found( wxT("separator") ) || cmdParser.Found( wxT("no-headers") ) ) ) {
 		return _("The --output, --separator and --no-headers options are only valid with the export command");
 	}
+	if( m_CliCommand == cliExport && cmdParser.Found( wxT("separator") )
+		&& m_CliSeparator != wxT(",") && m_CliSeparator != wxT("tab") && m_CliSeparator != wxT("|") ) {
+		return _("The --separator option must be ',', 'tab' or '|'");
+	}
 	if( cmdParser.Found( wxT("virtual") ) && m_CliCommand != cliExport )
 		return _("The --virtual option is only valid with the export command");
 	if( m_CliCommand == cliExport && cmdParser.Found( wxT("virtual") ) && m_CliVirtualPath.empty() )
@@ -1657,8 +1886,8 @@ wxString CVvvApp::ReadCommandParameters( wxCmdLineParser& cmdParser, size_t para
 		&& m_CliSearchMode != wxT("starts-with") && m_CliSearchMode != wxT("contains") ) {
 		return _("The --mode option must be equal, starts-with or contains");
 	}
-	if( m_CliCommand != cliCatalogVolume && cmdParser.Found( wxT("name") ) ) {
-		return _("The --name option is only valid with the catalog command");
+	if( m_CliCommand != cliCatalogVolume && cmdParser.Found( wxT("volume-name") ) ) {
+		return _("The --volume-name option is only valid with the catalog command");
 	}
 	if( ( m_CliCommand != cliList || m_CliVolumeName.empty() )
 		&& ( cmdParser.Found( wxT("recursive") ) || cmdParser.Found( wxT("folders") ) || cmdParser.Found( wxT("no-files") ) ) ) {
@@ -1717,7 +1946,7 @@ static wxString ShellUsageText() {
 		"            --plain lists the names only\n"
 		"  pwd       shows the current folder\n"
 		"  update    <volume name> <volume path>\n"
-		"  catalog   <volume path> [--name <volume name>]\n"
+		"  catalog   <volume path> [--volume-name <volume name>]\n"
 		"  remove    <volume name>\n"
 		"  rename    <old volume name> <new volume name>\n"
 		"  info      [volume name]\n"
@@ -1759,6 +1988,11 @@ int CVvvApp::CliShell() {
 				&& (unsigned char) line[0] == 0xEF && (unsigned char) line[1] == 0xBB && (unsigned char) line[2] == 0xBF )
 				line.erase( 0, 3 );
 			firstLine = false;
+			if( line.find( '\0' ) != std::string::npos ) {
+				CUtils::MsgStderr( _("The shell input line contains an invalid NUL character") );
+				shellExitCode = 1;
+				continue;
+			}
 			cmdLine = CUtils::std2wx( line, &wxConvUTF8 );
 		}
 		cmdLine.Trim();
@@ -1779,7 +2013,12 @@ int CVvvApp::CliShell() {
 
 bool CVvvApp::RunShellLine( const wxString& catalogName, const wxString& cmdLine, int& exitCode ) {
 	exitCode = 0;
+#ifdef __WXMSW__
 	wxArrayString tokens = wxCmdLineParser::ConvertStringToArgs( cmdLine );
+#else
+	// POSIX quoting: '...', "..." and backslash escapes
+	wxArrayString tokens = wxCmdLineParser::ConvertStringToArgs( cmdLine, wxCMD_LINE_SPLIT_UNIX );
+#endif
 	if( tokens.empty() )
 		return true;
 
@@ -2015,8 +2254,14 @@ bool CVvvApp::RunShellBuiltin( const wxArrayString& tokens, int& exitCode ) {
 	if( name != wxT("cd") && name != wxT("ls") && name != wxT("dir") && name != wxT("pwd") )
 		return false;
 
-	if( name == wxT("pwd") )
-		CUtils::MsgStdout( ShellLocation() );
+	if( name == wxT("pwd") ) {
+		if( tokens.size() > 1 ) {
+			CUtils::MsgStderr( _("Usage: pwd") );
+			exitCode = 1;
+		}
+		else
+			CUtils::MsgStdout( ShellLocation() );
+	}
 	else if( name == wxT("ls") || name == wxT("dir") ) {
 		bool plain = false;
 		if( tokens.size() > 2 ) {
@@ -2061,9 +2306,12 @@ static bool ShellIsSpace( wxUniChar c ) {
 }
 
 // splits a shell line for completion, keeping the original text of each token
-// and accepting an unclosed quote while the user is still typing it
-static std::vector<ShellCompletionWord> SplitShellCompletionWords( const wxString& line ) {
+// and accepting an unclosed quote while the user is still typing it;
+// endsWithSpace tells whether the line ends in an unquoted, unescaped
+// whitespace separator (not a quoted or backslash-escaped space)
+static std::vector<ShellCompletionWord> SplitShellCompletionWords( const wxString& line, bool& endsWithSpace ) {
 	std::vector<ShellCompletionWord> words;
+	endsWithSpace = false;
 	size_t i = 0;
 	const size_t n = line.length();
 	while( i < n ) {
@@ -2077,6 +2325,19 @@ static std::vector<ShellCompletionWord> SplitShellCompletionWords( const wxStrin
 		wxUniChar quote = 0;
 		while( i < n ) {
 			const wxUniChar c = line[i];
+#ifndef __WXMSW__
+			// on POSIX a backslash escapes the next character, inside or
+			// outside quotes, like wxCMD_LINE_SPLIT_UNIX used to split the line
+			if( c == '\\' ) {
+				if( i + 1 < n ) {
+					value += line[i + 1];
+					i += 2;
+				}
+				else
+					i++;
+				continue;
+			}
+#endif
 			if( quote != 0 ) {
 				if( c == quote ) {
 					quote = 0;
@@ -2100,6 +2361,8 @@ static std::vector<ShellCompletionWord> SplitShellCompletionWords( const wxStrin
 			}
 		}
 		words.push_back( ShellCompletionWord{ line.Mid( start, i - start ), value, start, i, quoted } );
+		// true only if the last token is followed by a separator
+		endsWithSpace = ( i < n && ShellIsSpace( line[i] ) );
 	}
 	return words;
 }
@@ -2117,9 +2380,17 @@ static wxString QuoteShellCompletionWord( const wxString& value, bool forceQuote
 		|| value.Find( wxT('\t') ) != wxNOT_FOUND
 		|| value.Find( wxT('"') ) != wxNOT_FOUND
 		|| value.Find( wxT('\'') ) != wxNOT_FOUND;
+#ifndef __WXMSW__
+	// backslash is an escape character in the POSIX shell line parser
+	if( value.Find( wxT('\\') ) != wxNOT_FOUND )
+		needQuote = true;
+#endif
 	if( !needQuote )
 		return value;
 	wxString quoted = value;
+#ifndef __WXMSW__
+	quoted.Replace( wxT("\\"), wxT("\\\\") );
+#endif
 	quoted.Replace( wxT("\""), wxT("\\\"") );
 	return wxT("\"") + quoted + wxT("\"");
 }
@@ -2240,7 +2511,7 @@ static wxArrayString ShellCommandOptions( const wxString& command ) {
 		|| command == wxT("list") || command == wxT("search") || command == wxT("export")
 		|| command == wxT("backup") || command == wxT("compact");
 	if( command == wxT("catalog") ) {
-		options.Add( wxT("--name") );
+		options.Add( wxT("--volume-name") );
 		options.Add( wxT("--no-audio") );
 	}
 	else if( command == wxT("update") )
@@ -2280,15 +2551,15 @@ static wxArrayString ShellCommandOptions( const wxString& command ) {
 static bool ShellOptionTakesValue( const wxString& option ) {
 	return option == wxT("--format") || option == wxT("--log") || option == wxT("--volume")
 		|| option == wxT("--path") || option == wxT("--mode") || option == wxT("--output")
-		|| option == wxT("--separator") || option == wxT("--name") || option == wxT("--virtual")
+		|| option == wxT("--separator") || option == wxT("--volume-name") || option == wxT("--virtual")
 		|| option == wxT("-s") || option == wxT("--settings")
 		|| option == wxT("-d") || option == wxT("--data-folder");
 }
 
 wxArrayString CVvvApp::ShellComplete( const wxString& line ) {
 	wxArrayString candidates;
-	const std::vector<ShellCompletionWord> words = SplitShellCompletionWords( line );
-	const bool endsWithSpace = !line.empty() && ShellIsSpace( line.Last() );
+	bool endsWithSpace = false;
+	const std::vector<ShellCompletionWord> words = SplitShellCompletionWords( line, endsWithSpace );
 	const size_t currentIndex = endsWithSpace ? words.size()
 		: ( words.empty() ? 0 : words.size() - 1 );
 	wxString currentValue;
@@ -2341,8 +2612,11 @@ wxArrayString CVvvApp::ShellComplete( const wxString& line ) {
 			values.Add( wxT("starts-with") );
 			values.Add( wxT("contains") );
 		}
-		else if( option == wxT("--separator") )
+		else if( option == wxT("--separator") ) {
+			values.Add( wxT(",") );
 			values.Add( wxT("tab") );
+			values.Add( wxT("|") );
+		}
 		else if( option == wxT("--volume") )
 			ShellListVolumeNames( values );
 		else if( option == wxT("--path") ) {
@@ -2955,10 +3229,26 @@ int CVvvApp::CliBackup() {
 		CUtils::MsgStderr( _("The backup file already exists: ") + m_CliBackupFile );
 		return 2;
 	}
+	if( localFile ) {
+		wxFileName backupFn( m_CliBackupFile );
+		wxString parent = backupFn.GetPath();
+		if( parent.empty() )
+			parent = wxT(".");
+		if( !wxDirExists( parent ) ) {
+			CUtils::MsgStderr( _("Unable to back up the catalog to: ") + m_CliBackupFile );
+			return 2;
+		}
+	}
 
 	wxString serverName, userName, password;
 	m_ConnectionData.GetConnectionData( serverName, userName, password );
-	CBaseDB::BackupFirebirdDatabase( serverName, userName, password, m_CliBackupFile, CBaseDB::GetDatabase()->GetDatabaseName() );
+	try {
+		CBaseDB::BackupFirebirdDatabase( serverName, userName, password, m_CliBackupFile, CBaseDB::GetDatabase()->GetDatabaseName() );
+	}
+	catch( IBPP::Exception& ) {
+		CUtils::MsgStderr( _("Unable to back up the catalog to: ") + m_CliBackupFile );
+		return 2;
+	}
 	if( !m_CliQuiet )
 		CUtils::MsgStdout( _("Backup completed: ") + m_CliBackupFile );
 	return 0;
@@ -2987,7 +3277,18 @@ int CVvvApp::CliRestore() {
 	}
 
 	// the restore runs on this machine: use the embedded server's credentials
-	CBaseDB::CreateFirebirdDatabaseOnDisk( wxEmptyString, wxT("SYSDBA"), wxT("masterkey"), m_CliBackupFile, m_CliTargetFile );
+	try {
+		CBaseDB::CreateFirebirdDatabaseOnDisk( wxEmptyString, wxT("SYSDBA"), wxT("masterkey"), m_CliBackupFile, m_CliTargetFile );
+	}
+	catch( IBPP::Exception& ) {
+		// the target did not exist before this command: remove a partial file
+		if( wxFileExists( m_CliTargetFile ) ) {
+			wxLogNull logNo;
+			wxRemoveFile( m_CliTargetFile );
+		}
+		CUtils::MsgStderr( _("Unable to restore the catalog from: ") + m_CliBackupFile );
+		return 2;
+	}
 	CUtils::NormalizeRestoredFileName( m_CliTargetFile );
 	if( !m_CliQuiet )
 		CUtils::MsgStdout( _("Restore completed: ") + m_CliTargetFile );
@@ -3024,7 +3325,12 @@ int CVvvApp::CliCompact() {
 		return 2;
 	}
 	CBaseDB* db = CBaseDB::GetDatabase();
-	const wxString catalogName = db->GetDatabaseName();
+	const wxString databaseName = db->GetDatabaseName();
+	// the file operations below need an absolute path: the database name can
+	// be relative when the catalog was opened with a relative file name
+	wxFileName catFn( databaseName );
+	catFn.MakeAbsolute( CliWorkingDirectory() );
+	const wxString catalogName = catFn.GetFullPath();
 
 	// the sizes and names of all the involved files
 	wxULongLong oldSize;
@@ -3032,7 +3338,6 @@ int CVvvApp::CliCompact() {
 		wxLogNull ln;
 		oldSize = wxFileName::GetSize( catalogName );
 	}
-	wxFileName catFn( catalogName );
 	const wxString path = catFn.GetPath( wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR );
 	const wxString baseName = catFn.GetName();
 	const wxString sep = wxString( wxFileName::GetPathSeparator() );
@@ -3066,7 +3371,7 @@ int CVvvApp::CliCompact() {
 		const wxString tempFile = workDir + sep + baseName + wxT("-compact.vvv");
 
 		// backup the open catalog and rebuild it
-		CBaseDB::BackupFirebirdDatabase( serverName, userName, password, backupFile, catalogName );
+		CBaseDB::BackupFirebirdDatabase( serverName, userName, password, backupFile, databaseName );
 		CBaseDB::CreateFirebirdDatabaseOnDisk( serverName, userName, password, backupFile, tempFile );
 		CUtils::NormalizeRestoredFileName( tempFile );
 
@@ -3223,6 +3528,12 @@ int CVvvApp::CliConvert() {
 		return 2;
 	}
 
+	// resolve the target to an absolute path: the helper tools and the file
+	// operations below run with an explicit path, not a relative name
+	wxFileName catFn( fileName );
+	catFn.MakeAbsolute( CliWorkingDirectory() );
+	const wxString absoluteFile = catFn.GetFullPath();
+
 	// the old engine that reads the ODS 11 catalog is a helper folder next to
 	// the application
 	wxString dataDir = CUtils::GetDataFilesPath();
@@ -3240,13 +3551,12 @@ int CVvvApp::CliConvert() {
 	wxULongLong oldSize;
 	{
 		wxLogNull ln;
-		oldSize = wxFileName::GetSize( fileName );
+		oldSize = wxFileName::GetSize( absoluteFile );
 	}
-	wxFileName catFn( fileName );
 	const wxString path = catFn.GetPath( wxPATH_GET_VOLUME | wxPATH_GET_SEPARATOR );
 	const wxString baseName = catFn.GetName();
 	const wxString sep = wxString( wxFileName::GetPathSeparator() );
-	const wxString oldFile = OldCatalogUniqueName( fileName );
+	const wxString oldFile = OldCatalogUniqueName( absoluteFile );
 	const wxString workDir = path + baseName + wxT("-convert-") + wxDateTime::Now().Format( wxT("%Y%m%d-%H%M%S") );
 
 	// the backup plus the rebuilt catalog need roughly the size of the old
@@ -3272,7 +3582,7 @@ int CVvvApp::CliConvert() {
 		// only read, the output goes into the temporary work folder
 		const wxChar* gbakArgs[] = {
 			gbakExe.c_str(), wxT("-b"), wxT("-g"),
-			fileName.c_str(), backupFile.c_str(),
+			absoluteFile.c_str(), backupFile.c_str(),
 			wxT("-user"), wxT("SYSDBA"), wxT("-password"), wxT("masterkey"), NULL
 		};
 		wxArrayString backupOutput, backupErrors;
@@ -3305,7 +3615,7 @@ int CVvvApp::CliConvert() {
 			const wxChar* isqlArgs[] = {
 				isqlExe.c_str(), wxT("-q"),
 				wxT("-user"), wxT("SYSDBA"), wxT("-password"), wxT("masterkey"),
-				fileName.c_str(), wxT("-i"), sqlFile.c_str(), wxT("-o"), outFile.c_str(), NULL
+				absoluteFile.c_str(), wxT("-i"), sqlFile.c_str(), wxT("-o"), outFile.c_str(), NULL
 			};
 			wxExecute( HelperCommand( isqlArgs ), wxEXEC_SYNC | wxEXEC_HIDE_CONSOLE );
 			wxLongLong nOld = ParseIsqlCount( outFile );
@@ -3324,21 +3634,21 @@ int CVvvApp::CliConvert() {
 
 		// swap the files: the old catalog gets a unique <name>-vvv15.vvv name,
 		// so VVV 1.5 can still open it, and the converted file takes its name
-		if( !wxRenameFile( fileName, oldFile, false ) )
+		if( !wxRenameFile( absoluteFile, oldFile, false ) )
 			throw wxString( _("Unable to rename the old catalog to: ") + oldFile + _(". Nothing has been removed: the catalog file is unchanged.") );
 		originalRenamed = true;
-		if( !wxRenameFile( tempFile, fileName, false ) ) {
+		if( !wxRenameFile( tempFile, absoluteFile, false ) ) {
 			// put the original back in place
-			if( !wxRenameFile( oldFile, fileName, false ) )
+			if( !wxRenameFile( oldFile, absoluteFile, false ) )
 				throw wxString( _("Unable to return the old catalog into place after a failed rename: ") + oldFile );
 			originalRenamed = false;
-			throw wxString( _("Unable to rename the converted catalog into place: ") + fileName + _(". The old catalog has been left in place, unchanged.") );
+			throw wxString( _("Unable to rename the converted catalog into place: ") + absoluteFile + _(". The old catalog has been left in place, unchanged.") );
 		}
 		originalRenamed = false;	// the converted file is now the catalog
 	}
 	catch( wxString& msg ) {
 		if( originalRenamed )
-			wxRenameFile( oldFile, fileName, false );
+			wxRenameFile( oldFile, absoluteFile, false );
 		wxLogNull logNo;	// suppress the file-level errors of the removal
 		wxFileName::Rmdir( workDir, wxPATH_RMDIR_RECURSIVE );
 		CUtils::MsgStderr( msg );
@@ -3346,7 +3656,7 @@ int CVvvApp::CliConvert() {
 	}
 	catch( IBPP::Exception& e ) {
 		if( originalRenamed )
-			wxRenameFile( oldFile, fileName, false );
+			wxRenameFile( oldFile, absoluteFile, false );
 		wxLogNull logNo;
 		wxFileName::Rmdir( workDir, wxPATH_RMDIR_RECURSIVE );
 		CUtils::MsgStderr( _("Conversion failed. The original catalog has been left in place, unchanged.\n\n") + CUtils::std2wx( e.ErrorMessage() ) );
@@ -3369,7 +3679,7 @@ int CVvvApp::CliConvert() {
 	wxULongLong newSize;
 	{
 		wxLogNull ln;
-		newSize = wxFileName::GetSize( fileName );
+		newSize = wxFileName::GetSize( absoluteFile );
 	}
 	if( !m_CliQuiet ) {
 		CUtils::MsgStdout( _("Conversion completed: ")
@@ -3400,6 +3710,33 @@ void CVvvApp::PrintScanCounts( const wxString& title, long added, long updated, 
 	for( int i = 0; i < countCount; i++ )
 		CUtils::MsgStdout( PadLeft( wxString::Format( wxT("%ld"), counts[i] ), width ) + wxT(" ") + labels[i] );
 }
+
+#ifdef __WXGTK__
+// wxEntry's char** overload converts the arguments with the C locale; on
+// Linux/macOS arguments are UTF-8 bytes regardless of LC_ALL/LC_CTYPE. Decode
+// them to the wide character argv so command line Unicode names stay intact.
+int main( int argc, char** argv )
+{
+	std::vector<wxString> args;
+	args.reserve( argc > 0 ? (size_t) argc : 1 );
+	for( int i = 0; i < argc; i++ ) {
+		wxString arg;
+		if( argv[i] != NULL ) {
+			arg = wxString::FromUTF8( argv[i] );
+			if( arg.empty() && argv[i][0] != '\0' )
+				arg = wxString::From8BitData( argv[i] );
+		}
+		args.push_back( arg );
+	}
+	std::vector<wxChar*> wideArgs;
+	wideArgs.reserve( args.size() + 1 );
+	for( size_t i = 0; i < args.size(); i++ )
+		wideArgs.push_back( const_cast<wxChar*>( args[i].wc_str() ) );
+	wideArgs.push_back( NULL );
+	int wargc = (int) args.size();
+	return wxEntry( wargc, wideArgs.data() );
+}
+#endif
 
 void CVvvApp::HandleEvent(wxEvtHandler* handler, wxEventFunction func, wxEvent& event) const
 {

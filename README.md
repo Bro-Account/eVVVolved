@@ -243,7 +243,7 @@ Commands are script-friendly, with UTF-8 output and exit codes 0 (success),
 1 (command-line error), 2 (operation failed) and 3 (unexpected error):
 
 ```powershell
-vvvc catalog "D:\Catalogs\Storage.vvv" "D:\" --name "Storage"
+vvvc catalog "D:\Catalogs\Storage.vvv" "D:\" --volume-name "Storage"
 vvvc update  "D:\Catalogs\Storage.vvv" "Storage" "D:\"
 vvvc list    "D:\Catalogs\Storage.vvv" "Storage" --format json
 vvvc search  "D:\Catalogs\Storage.vvv" "+invoice -draft" --mode contains
@@ -256,14 +256,18 @@ Available commands: `update`, `catalog`, `remove`, `rename`, `info`, `list`,
 `<command> -h` shows the details of one command. `list` and the shell's
 `ls`/`dir` show size, modification time and path by default (`--plain` gives
 names or paths only). In the interactive shell Tab completes commands,
-options, volumes and folders, and Up/Down recall previous lines.
-`--format text|json|csv` is available for `list`, `search` and
+options, volumes and folders, and Up/Down recall previous lines; on Linux
+and macOS shell lines accept single quotes, double quotes and backslash
+escapes (`cd 'Other Dir'`, `cd "Other Dir"` or `cd Other\ Dir`), on Windows
+use double quotes. `--format text|json|csv` is available for `list`, `search` and
 `info` (`info` reports space as raw byte counts), `-q` suppresses success
 messages, and `--log <file>` appends start
 and exit lines for scheduled runs. `export --virtual <folder>` exports a
-virtual folder (path with `/` between levels). `-s <file.ini>` uses a portable settings
+virtual folder (path with `/` between levels), and `--separator` accepts
+`,`, `tab` or `|`. `-s <file.ini>` uses a portable settings
 file instead of the registry and `-d <folder>` sets the default folder for
-file dialogs. See the shipped help page "Command line switches" for the
+file dialogs. On Linux command line commands run without an X11/Wayland
+display. See the shipped help page "Command line switches" for the
 complete reference.
 
 ## Known issues

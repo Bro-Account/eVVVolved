@@ -38,7 +38,7 @@ including --format text|json|csv on list, search and info.
 
   update  <catalog> <volume name> <volume path> [--no-audio]
           Updates an existing volume; --no-audio skips audio metadata.
-  catalog <catalog> <volume path> [--name <volume name>] [--no-audio]
+  catalog <catalog> <volume path> [--volume-name <volume name>] [--no-audio]
           Adds a new volume. The name defaults to the volume label (Windows)
           or the last part of the path.
   remove  <catalog> <volume name>
@@ -61,7 +61,8 @@ including --format text|json|csv on list, search and info.
   export  <catalog> [volume name] [path] [--virtual <folder>]
           [--output <file>] [--separator <sep>] [--no-headers]
           Exports the catalog, a volume or a folder to CSV. --virtual exports
-          a virtual folder (folder path with / between levels).
+          a virtual folder (folder path with / between levels). --separator
+          accepts ',' (default), 'tab' or '|'.
   backup  <catalog> <backup file>
           Backs up the catalog (refuses to overwrite an existing file).
   restore <backup file> <catalog>
@@ -74,6 +75,10 @@ including --format text|json|csv on list, search and info.
           Runs commands interactively (browse built-ins: cd, ls (dir), pwd;
           Tab completes commands, options, volumes and folders; Up/Down
           recall previous lines; exit or quit leaves the shell).
+          Shell lines on Linux and macOS accept single quotes, double quotes
+          and backslash escapes, like a POSIX shell (cd 'Other Dir',
+          cd "Other Dir" or cd Other\ Dir); on Windows use double quotes.
+          Tab completion quotes names that need it.
 
 Exit codes: 0 success, 1 command line error, 2 operation failed, 3 unexpected.
 Errors go to stderr; a remote Firebird server's catalog name is a server-side
@@ -81,6 +86,6 @@ path or alias, not a path on this computer.
 
 Examples
 --------
-  vvvc catalog "C:\Catalogs\MyCatalog.vvv" "D:\" --name "Backup D"
+  vvvc catalog "C:\Catalogs\MyCatalog.vvv" "D:\" --volume-name "Backup D"
   vvvc update "C:\Catalogs\MyCatalog.vvv" "Backup D" "D:\"
   vvvc shell "C:\Catalogs\MyCatalog.vvv"

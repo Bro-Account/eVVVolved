@@ -62,6 +62,7 @@ private:
 			killToEnd,
 			killToStart,
 			clearScreen,
+			refresh,
 			ignore
 		};
 		Kind kind;
@@ -99,6 +100,8 @@ private:
 	wxString m_buffer;
 	size_t m_cursor;
 	int m_lastWidth;
+	int m_lastTermWidth;
+	int m_viewStart;	// first visible cell of prompt + buffer
 #ifdef _WIN32
 	void* m_inputHandle;
 	void* m_outputHandle;

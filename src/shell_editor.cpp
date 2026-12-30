@@ -74,10 +74,27 @@ wxString CommonPrefix( const wxArrayString& values ) {
 	return prefix;
 }
 
+// returns the index of the first character that is visible from startCell on
+// and stores the cell offset where that character begins
+size_t CharIndexAtCell( const wxString& text, int startCell, int& actualCell ) {
+	int cell = 0;
+	for( size_t i = 0; i < text.length(); i++ ) {
+		const int width = CharWidth( text[i] );
+		if( cell + width > startCell ) {
+			actualCell = cell;
+			return i;
+		}
+		cell += width;
+	}
+	actualCell = cell;
+	return text.length();
+}
+
 } // namespace
 
 CShellLineEditor::CShellLineEditor( CompletionFunc completion )
-	: m_completion( completion ), m_historyPos( 0 ), m_cursor( 0 ), m_lastWidth( 0 )
+	: m_completion( completion ), m_historyPos( 0 ), m_cursor( 0 ), m_lastWidth( 0 ),
+	  m_lastTermWidth( 0 ), m_viewStart( 0 )
 #ifdef _WIN32
 	, m_inputHandle( NULL ), m_outputHandle( NULL )
 #endif
@@ -222,17 +239,59 @@ void CShellLineEditor::Remember( const wxString& line ) {
 }
 
 void CShellLineEditor::Redraw() {
-	const wxString text = m_prompt + m_buffer;
-	const int width = DisplayWidth( text );
+	const int termWidth = TerminalWidth();
+	m_lastTermWidth = termWidth;
+	// keep one column free so the cursor never wraps to the next line
+	const int maxColumns = std::max( 1, termWidth - 1 );
+	const wxString fullText = m_prompt + m_buffer;
+	const int cursorCell = DisplayWidth( m_prompt ) + DisplayWidth( m_buffer.Left( m_cursor ) );
+	const int totalCells = DisplayWidth( fullText );
+
+	// horizontal scrolling: keep the cursor inside the visible window
+	if( cursorCell < m_viewStart )
+		m_viewStart = cursorCell;
+	if( cursorCell - m_viewStart > maxColumns )
+		m_viewStart = cursorCell - maxColumns;
+	if( totalCells <= maxColumns )
+		m_viewStart = 0;
+	else {
+		const int maxStart = std::min( cursorCell, totalCells - maxColumns );
+		if( m_viewStart > maxStart )
+			m_viewStart = maxStart;
+	}
+	if( m_viewStart < 0 )
+		m_viewStart = 0;
+
+	// wide characters cannot be split at the left edge: snap the view to the
+	// character boundary that contains the requested cell
+	int actualStart = 0;
+	size_t first = CharIndexAtCell( fullText, m_viewStart, actualStart );
+	if( actualStart < m_viewStart ) {
+		m_viewStart = actualStart;
+		first = CharIndexAtCell( fullText, m_viewStart, actualStart );
+	}
+
+	wxString visible;
+	int visibleWidth = 0;
+	for( size_t i = first; i < fullText.length(); i++ ) {
+		const int width = CharWidth( fullText[i] );
+		if( visibleWidth + width > maxColumns )
+			break;
+		visible += fullText[i];
+		visibleWidth += width;
+	}
+
+	const int cursorCol = std::max( 0, std::min( cursorCell - m_viewStart, visibleWidth ) );
+	const int oldWidth = m_lastWidth;
+
 	WriteOut( wxT("\r") );
-	WriteOut( text );
-	if( m_lastWidth > width )
-		WriteOut( wxString( wxT(' '), m_lastWidth - width ) );
-	const int cursorColumn = DisplayWidth( m_prompt ) + DisplayWidth( m_buffer.Left( m_cursor ) );
-	const int back = width - cursorColumn;
-	if( back > 0 )
-		WriteOut( wxString( wxT('\b'), back ) );
-	m_lastWidth = width;
+	WriteOut( visible );
+	if( oldWidth > visibleWidth )
+		WriteOut( wxString( wxT(' '), oldWidth - visibleWidth ) );
+	const int endColumn = std::max( visibleWidth, oldWidth );
+	if( endColumn > cursorCol )
+		WriteOut( wxString( wxT('\b'), endColumn - cursorCol ) );
+	m_lastWidth = visibleWidth;
 }
 
 void CShellLineEditor::ShowCompletions( const wxArrayString& candidates ) {
@@ -324,11 +383,26 @@ void CShellLineEditor::Complete() {
 bool CShellLineEditor::ReadKey( Key& key ) {
 	HANDLE input = (HANDLE) m_inputHandle;
 	for( ;; ) {
+		// wait for input with a timeout so a console resize can be handled
+		// while the line is being edited
+		const DWORD wait = WaitForSingleObject( input, 200 );
+		if( wait == WAIT_TIMEOUT ) {
+			key = Key( Key::refresh );
+			return true;
+		}
+		if( wait != WAIT_OBJECT_0 )
+			return false;
 		INPUT_RECORD record;
 		DWORD count = 0;
 		if( !ReadConsoleInputW( input, &record, 1, &count ) )
 			return false;
-		if( count == 0 || record.EventType != KEY_EVENT )
+		if( count == 0 )
+			continue;
+		if( record.EventType == WINDOW_BUFFER_SIZE_EVENT ) {
+			key = Key( Key::refresh );
+			return true;
+		}
+		if( record.EventType != KEY_EVENT )
 			continue;
 		const KEY_EVENT_RECORD& event = record.Event.KeyEvent;
 		if( !event.bKeyDown )
@@ -405,8 +479,10 @@ bool CShellLineEditor::ReadLine( const wxString& prompt, wxString& line ) {
 	m_cursor = 0;
 	m_historyPos = m_history.GetCount();
 	m_historyDraft.clear();
-	WriteOut( m_prompt );
-	m_lastWidth = DisplayWidth( m_prompt );
+	m_lastWidth = 0;
+	m_viewStart = 0;
+	m_lastTermWidth = TerminalWidth();
+	Redraw();
 
 	for( ;; ) {
 		Key key;
@@ -465,15 +541,34 @@ bool CShellLineEditor::ReadLine( const wxString& prompt, wxString& line ) {
 				m_lastWidth = 0;
 				return true;
 			case Key::endOfFile:
-				if( !m_buffer.empty() && m_cursor < m_buffer.length() ) {
-					Delete();
-					Redraw();
-				}
-				else {
+				if( m_buffer.empty() ) {
 					WriteOut( wxT("\r\n") );
 					return false;
 				}
+				if( m_cursor < m_buffer.length() ) {
+					Delete();
+					Redraw();
+				}
 				break;
+			case Key::refresh: {
+				const int width = TerminalWidth();
+				if( width != m_lastTermWidth ) {
+#ifdef _WIN32
+					if( m_lastWidth > 0 ) {
+						WriteOut( wxT("\r") );
+						WriteOut( wxString( wxT(' '), m_lastWidth ) );
+						WriteOut( wxT("\r") );
+					}
+#else
+					WriteOut( wxT("\r\x1b[2K") );
+#endif
+					m_lastWidth = 0;
+					m_viewStart = 0;
+					m_lastTermWidth = width;
+					Redraw();
+				}
+				break;
+			}
 			case Key::killToEnd:
 				KillToEnd();
 				Redraw();
@@ -503,12 +598,41 @@ bool ReadByte( unsigned char& value ) {
 	}
 }
 
+// waits up to timeoutMs for a byte; returns false when none arrived
+// (timedOut is set) or on end of input/error (timedOut is false)
+bool ReadByteTimeout( unsigned char& value, int timeoutMs, bool& timedOut ) {
+	timedOut = false;
+	fd_set set;
+	FD_ZERO( &set );
+	FD_SET( STDIN_FILENO, &set );
+	struct timeval timeout;
+	timeout.tv_sec = timeoutMs / 1000;
+	timeout.tv_usec = ( timeoutMs % 1000 ) * 1000;
+	const int ready = select( STDIN_FILENO + 1, &set, NULL, NULL, &timeout );
+	if( ready < 0 ) {
+		if( errno == EINTR )
+			timedOut = true;
+		return false;
+	}
+	if( ready == 0 ) {
+		timedOut = true;
+		return false;
+	}
+	return ReadByte( value );
+}
+
 } // namespace
 
 bool CShellLineEditor::ReadKey( Key& key ) {
 	unsigned char first = 0;
-	if( !ReadByte( first ) )
+	bool timedOut = false;
+	if( !ReadByteTimeout( first, 200, timedOut ) ) {
+		if( timedOut ) {
+			key = Key( Key::refresh );
+			return true;
+		}
 		return false;
+	}
 
 	if( first == 0x1b ) {
 		// a lone escape key must not block the shell waiting for more bytes
@@ -647,6 +771,9 @@ bool CShellLineEditor::ReadLine( const wxString& prompt, wxString& line ) {
 	struct termios newSettings = oldSettings;
 	newSettings.c_lflag &= ~( ICANON | ECHO | ISIG | IEXTEN );
 	newSettings.c_iflag &= ~( IXON | ICRNL );
+	// the editor writes explicit CR LF sequences; do not let the terminal
+	// translate LF to CR LF again (which would produce CR CR LF)
+	newSettings.c_oflag &= ~ONLCR;
 	newSettings.c_cc[VMIN] = 1;
 	newSettings.c_cc[VTIME] = 0;
 	if( tcsetattr( STDIN_FILENO, TCSANOW, &newSettings ) != 0 )
@@ -661,8 +788,10 @@ bool CShellLineEditor::ReadLine( const wxString& prompt, wxString& line ) {
 	m_cursor = 0;
 	m_historyPos = m_history.GetCount();
 	m_historyDraft.clear();
-	WriteOut( m_prompt );
-	m_lastWidth = DisplayWidth( m_prompt );
+	m_lastWidth = 0;
+	m_viewStart = 0;
+	m_lastTermWidth = TerminalWidth();
+	Redraw();
 
 	for( ;; ) {
 		Key key;
@@ -721,15 +850,34 @@ bool CShellLineEditor::ReadLine( const wxString& prompt, wxString& line ) {
 				m_lastWidth = 0;
 				return true;
 			case Key::endOfFile:
-				if( !m_buffer.empty() && m_cursor < m_buffer.length() ) {
-					Delete();
-					Redraw();
-				}
-				else {
+				if( m_buffer.empty() ) {
 					WriteOut( wxT("\r\n") );
 					return false;
 				}
+				if( m_cursor < m_buffer.length() ) {
+					Delete();
+					Redraw();
+				}
 				break;
+			case Key::refresh: {
+				const int width = TerminalWidth();
+				if( width != m_lastTermWidth ) {
+#ifdef _WIN32
+					if( m_lastWidth > 0 ) {
+						WriteOut( wxT("\r") );
+						WriteOut( wxString( wxT(' '), m_lastWidth ) );
+						WriteOut( wxT("\r") );
+					}
+#else
+					WriteOut( wxT("\r\x1b[2K") );
+#endif
+					m_lastWidth = 0;
+					m_viewStart = 0;
+					m_lastTermWidth = width;
+					Redraw();
+				}
+				break;
+			}
 			case Key::killToEnd:
 				KillToEnd();
 				Redraw();

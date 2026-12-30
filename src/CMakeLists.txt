@@ -524,15 +524,43 @@ if( BUILD_TESTING )
         "PATH=path_list_prepend:${VVV_FIREBIRD_ROOT}/lib;FIREBIRD=set:${VVV_FIREBIRD_ROOT}" )
   endif()
 
-  # Command line smoke test with the Windows console executable.
+  # Command line smoke test: vvvc.exe on Windows, the single vvv binary on
+  # Linux (the same script tests both platforms' quoting and path forms).
   if( WIN32 AND TARGET vvvc )
     add_test( NAME vvv_cli
         COMMAND ${CMAKE_COMMAND}
             -DVVVC=$<TARGET_FILE:vvvc>
             -DTEMPLATE=${PROJECT_SOURCE_DIR}/VVV.fbk
             -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/cli_test
+            -DIS_WINDOWS=ON
             -P ${PROJECT_SOURCE_DIR}/tests/test_cli.cmake )
     set_tests_properties( vvv_cli PROPERTIES ENVIRONMENT_MODIFICATION
         "PATH=path_list_prepend:${wxWidgets_LIB_DIR};PATH=path_list_prepend:${VVV_FIREBIRD_ROOT};FIREBIRD=set:${VVV_FIREBIRD_ROOT}" )
+  elseif( UNIX AND NOT APPLE AND TARGET vvv )
+    add_test( NAME vvv_cli
+        COMMAND ${CMAKE_COMMAND}
+            -DVVVC=$<TARGET_FILE:vvv>
+            -DTEMPLATE=${PROJECT_SOURCE_DIR}/VVV.fbk
+            -DWORKDIR=${CMAKE_CURRENT_BINARY_DIR}/cli_test
+            -DIS_WINDOWS=OFF
+            -P ${PROJECT_SOURCE_DIR}/tests/test_cli.cmake )
+    set_tests_properties( vvv_cli PROPERTIES ENVIRONMENT_MODIFICATION
+        "LD_LIBRARY_PATH=path_list_prepend:${VVV_FIREBIRD_ROOT}/lib;PATH=path_list_prepend:${VVV_FIREBIRD_ROOT}/lib;FIREBIRD=set:${VVV_FIREBIRD_ROOT}" )
+  endif()
+
+  # Interactive shell/line-editor checks in a pseudo terminal (Linux).
+  if( UNIX AND NOT APPLE AND TARGET vvv )
+    find_package( Python3 COMPONENTS Interpreter QUIET )
+    if( Python3_Interpreter_FOUND )
+      add_test( NAME vvv_shell_pty
+          COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/test_shell_pty.py
+              $<TARGET_FILE:vvv>
+              ${PROJECT_SOURCE_DIR}/VVV.fbk
+              ${CMAKE_CURRENT_BINARY_DIR}/shell_pty_test )
+      set_tests_properties( vvv_shell_pty PROPERTIES
+          ENVIRONMENT_MODIFICATION
+              "LD_LIBRARY_PATH=path_list_prepend:${VVV_FIREBIRD_ROOT}/lib;PATH=path_list_prepend:${VVV_FIREBIRD_ROOT}/lib;FIREBIRD=set:${VVV_FIREBIRD_ROOT}"
+          TIMEOUT 120 )
+    endif()
   endif()
 endif()
